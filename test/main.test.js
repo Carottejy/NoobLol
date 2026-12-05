@@ -630,3 +630,15 @@ test('NoobStatMotor : fiches par champion (sélection par voie, variante, correc
     if (e.res === 'NONE') assert.ok(!b.items.some((it) => (N.item(it) || {}).mana_only), n);
   }
 });
+
+test('chargement : 10 dernières parties classées avec le champion joué, historique masqué', async () => {
+  const { summarizeRanked, LcuWatcher } = require('../main/lcu');
+  const g = (id, q, champ, win, k, d, a) => ({ gameId: id, queueId: q, gameDuration: 1800, gameCreation: 1000 - id, participantIdentities: [{ participantId: 1, player: { puuid: 'x' } }], participants: [{ participantId: 1, championId: champ, stats: { win, kills: k, deaths: d, assists: a } }] });
+  const games = [g(1, 420, 50, true, 5, 1, 5), g(2, 400, 50, true, 9, 0, 9), g(3, 440, 50, false, 1, 4, 2), g(4, 420, 99, true, 9, 0, 9)];
+  const r = summarizeRanked(games, 'x', 50, 10);
+  assert.equal(r.games, 2); assert.equal(r.wins, 1); assert.equal(r.kda, (5 + 5 + 1 + 2) / 5);
+  assert.equal(summarizeRanked(games, 'x', 12, 10).games, 0);
+  const w = Object.create(LcuWatcher.prototype);
+  w.get = async () => { throw Object.assign(new Error('refusé'), { status: 403 }); };
+  assert.deepEqual(await w.rankedChampStats('x', 50), { hidden: true });
+});

@@ -1,6 +1,10 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.21.1';
+var APP_VERSION = '3.22.0';
 var APP_RELEASES = [
+  { v: '3.22.0', date: '2026-12-05', notes: [
+    'Chargement : la forme de chaque joueur porte maintenant sur ses 10 dernières parties CLASSÉES (solo/duo et flexible) avec le champion qu\'il joue dans cette partie : victoires/défaites et KDA moyen. « aucune partie classée » s\'il n\'en a pas joué avec ce champion.',
+    'Quand un joueur a masqué son historique (ou que son nom est caché), un encart « 🔒 Masqué » s\'affiche à la place, dans l\'appli et sur l\'incrustation par-dessus l\'écran de chargement.',
+  ]},
   { v: '3.21.1', date: '2026-11-13', notes: [
     'La base de builds NoobStatMotor complétée (fiches par champion avec leurs 1 730 pages de runes) est livrée avec l\'appli : bouton « Ouvrir la base de builds » dans Réglages, carte Moteur de builds.',
   ]},

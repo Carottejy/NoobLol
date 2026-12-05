@@ -1635,14 +1635,17 @@
   /* =====================================================================
      ÉCRAN DE CHARGEMENT : les 10 joueurs, mon match-up, le build conseillé, les conseils
      ===================================================================== */
-  function wantRecent(puuids) {
+  /* Forme d'un joueur : ses 10 dernières parties classées avec le champion qu'il joue (clé : puuid + champion) */
+  const rkey = (p) => `${(p && p.puuid) || ''}:${+((p && p.champ) || 0)}`;
+  const recOf = (p) => R.recent[rkey(p)];
+  function wantRecent(players) {
     if (!NB || !NB.players.recent) return;
-    const miss = (puuids || []).filter((id) => id && !(id in R.recent) && !R.recentPending.has(id));
+    const miss = (players || []).filter((p) => p && typeof p === 'object' && !(rkey(p) in R.recent) && !R.recentPending.has(rkey(p)));
     if (!miss.length) return;
-    miss.forEach((id) => R.recentPending.add(id));
-    NB.players.recent(miss).then((res) => { miss.forEach((id) => { R.recent[id] = (res || {})[id] || null; }); })
-      .catch(() => { miss.forEach((id) => { R.recent[id] = null; }); })
-      .finally(() => { miss.forEach((id) => R.recentPending.delete(id)); soon(); });
+    miss.forEach((p) => R.recentPending.add(rkey(p)));
+    NB.players.recent(miss.map((p) => ({ puuid: p.puuid || '', champ: +p.champ || 0 }))).then((res) => { miss.forEach((p) => { R.recent[rkey(p)] = (res || {})[rkey(p)] || null; }); })
+      .catch(() => { miss.forEach((p) => { R.recent[rkey(p)] = null; }); })
+      .finally(() => { miss.forEach((p) => R.recentPending.delete(rkey(p))); soon(); });
   }
   /* La partie a vraiment commencé : le chrono tourne ou le jeu a envoyé l'événement « GameStart » (pendant l'écran
      de chargement, le jeu peut déjà répondre avec un chrono à 0) */
@@ -1679,17 +1682,17 @@
     const oppG = (R.loadOpp && teams[1].find((p) => +p.champ === +R.loadOpp)) || (myRole && teams[1].find((p) => role.get(p) === myRole)) || null;
     return { g, meG, myTeam, teams, role, myRole, oppG };
   }
-  const recentTxt = (r) => (r === undefined ? '…' : !r ? 'historique indisponible' : `${r.wins} V / ${r.games - r.wins} D (${Math.round((100 * r.wins) / r.games)} %)`);
-  const kdaTxt = (r) => (r === undefined ? '…' : !r ? '—' : `${f1(r.k)} / ${f1(r.d)} / ${f1(r.a)} · ${f1(r.kda)}`);
-  const formOf = (r) => (!r || r.games < 5 ? '' : r.wins / r.games >= 0.7 ? 'hot' : r.wins / r.games <= 0.3 ? 'cold' : '');
+  const recentTxt = (r) => (r === undefined ? '…' : !r ? 'historique indisponible' : r.hidden ? 'Masqué' : !r.games ? 'aucune partie classée' : `${r.wins} V / ${r.games - r.wins} D (${Math.round((100 * r.wins) / r.games)} %)`);
+  const kdaTxt = (r) => (r === undefined ? '…' : !r || r.hidden || !r.games ? '—' : `${f1(r.k)} / ${f1(r.d)} / ${f1(r.a)} · ${f1(r.kda)}`);
+  const formOf = (r) => (!r || r.hidden || r.games < 5 ? '' : r.wins / r.games >= 0.7 ? 'hot' : r.wins / r.games <= 0.3 ? 'cold' : '');
   function loadCard(p, ld, enemy) {
-    const c = byKey(p.champ), r = R.recent[p.puuid], role = ld.role.get(p), f = formOf(r);
+    const c = byKey(p.champ), r = recOf(p), role = ld.role.get(p), f = formOf(r);
     const isOpp = enemy && ld.oppG === p;
     return `<div class="ldc ${enemy ? 'enemy' : 'ally'} ${p === ld.meG ? 'me' : ''} ${isOpp ? 'opp' : ''}" ${enemy ? `data-act="loadOpp" data-val="${p.champ}" title="Désigner comme mon adversaire de voie"` : ''}>
       <div class="ldh">${cIcon(c, 'ico')}<div class="grow"><b class="ell">${esc(c ? c.name : '?')}</b><span class="small muted ell">${role ? ROLE_IC[role] + ' ' + ROLE_NAME[role] + ' · ' : ''}${esc(p.name || '')}</span></div>${isOpp ? '<span class="tag gold">adversaire</span>' : p === ld.meG ? '<span class="tag gold">toi</span>' : ''}</div>
       <div class="ldr">${rankTag(p.puuid) || '<span class="rk unr">…</span>'}</div>
-      <div class="ldr"><span class="muted small">10 dernières</span><b class="${f === 'hot' ? 'pos' : f === 'cold' ? 'neg' : ''}">${recentTxt(r)}${f === 'hot' ? ' 🔥' : ''}</b></div>
-      <div class="ldr"><span class="muted small">KDA moyen</span><span>${kdaTxt(r)}</span></div>
+      ${r && r.hidden ? '<div class="ldmask" title="Ce joueur a masqué son historique">🔒 Masqué</div>' : `<div class="ldr"><span class="muted small" title="10 dernières parties classées avec ce champion">10 classées ${c ? esc(c.name) : ''}</span><b class="${f === 'hot' ? 'pos' : f === 'cold' ? 'neg' : ''}">${recentTxt(r)}${f === 'hot' ? ' 🔥' : ''}</b></div>
+      <div class="ldr"><span class="muted small">KDA moyen</span><span>${kdaTxt(r)}</span></div>`}
       <div class="ldr"><span class="muted small">Dégâts</span>${c ? dmgTag(c) : ''}</div></div>`;
   }
   /* ---------- Recommandations d'objets (une seule source pour le build ET les conseils) ---------- */
@@ -2048,7 +2051,7 @@
     if (fo && (fo.enemytips || []).length) fo.enemytips.slice(0, 3).forEach((t) => T('Conseil de Riot : ' + Dd.plain(t)));
     const mu = NB && b.role ? cached(`mu:${c.key}:${oc.key}:${b.role}`, () => NB.stats.matchup(+c.key, +oc.key, b.role, 30)) : null;
     if (mu && mu.games >= 5) T(`D'après le collecteur : ${c.name} gagne ${Math.round((100 * mu.wins) / mu.games)} % de ses parties contre ${oc.name} (${mu.games} parties de très bons joueurs).`);
-    const r = ld.oppG && R.recent[ld.oppG.puuid];
+    const r = ld.oppG && recOf(ld.oppG);
     if (formOf(r) === 'hot') T(`Ton adversaire est en forme : ${r.wins} victoires sur ses ${r.games} dernières parties. Joue prudemment au début.`);
     if (formOf(r) === 'cold') T(`Ton adversaire est en difficulté : seulement ${r.wins} victoires sur ses ${r.games} dernières parties.`);
     return tips;
@@ -2070,10 +2073,10 @@
     if (poke.length >= 3) T(`Composition à distance (${names(poke)}) : évitez de rester dans leur portée ; foncez sur eux tous ensemble ou passez par les côtés.`);
     const sc = en.filter((x) => SCALERS.has(x.c.id));
     if (sc.length) T(`${names(sc)} devien${sc.length > 1 ? 'nent' : 't'} très fort${sc.length > 1 ? 's' : ''} en fin de partie : prenez de l'avance tôt et essayez de finir avant 30 min.`);
-    const hot = ld.teams[1].filter((p) => formOf(R.recent[p.puuid]) === 'hot');
-    if (hot.length) T(`En forme en face : ${hot.map((p) => `${(byKey(p.champ) || {}).name} (${R.recent[p.puuid].wins}/${R.recent[p.puuid].games})`).join(', ')}.`);
-    const kd = ld.teams[1].filter((p) => R.recent[p.puuid]).sort((a, c2) => R.recent[c2.puuid].kda - R.recent[a.puuid].kda)[0];
-    if (kd && R.recent[kd.puuid].kda >= 3.5) T(`Le joueur le plus dangereux semble être ${(byKey(kd.champ) || {}).name} (KDA moyen ${f1(R.recent[kd.puuid].kda)} sur ses dernières parties).`);
+    const hot = ld.teams[1].filter((p) => formOf(recOf(p)) === 'hot');
+    if (hot.length) T(`En forme en face : ${hot.map((p) => `${(byKey(p.champ) || {}).name} (${recOf(p).wins}/${recOf(p).games})`).join(', ')}.`);
+    const kd = ld.teams[1].filter((p) => recOf(p) && recOf(p).games >= 3).sort((a, c2) => recOf(c2).kda - recOf(a).kda)[0];
+    if (kd && recOf(kd).kda >= 3.5) T(`Le joueur le plus dangereux semble être ${(byKey(kd.champ) || {}).name} (KDA moyen ${f1(recOf(kd).kda)} sur ses dernières parties classées avec ce champion).`);
     return tips;
   }
   /* Version courte (symbole + quelques mots) des conseils, pour l'écran de jeu ; le texte complet reste en info-bulle */
@@ -2122,7 +2125,7 @@
   const tipLi = (x) => `<li>${esc(x.t)}${x.items.length ? `<span class="tipit">${x.items.map((id) => `<button class="bi" data-act="item" data-val="${id}" title="${esc(itemNm(id))}">${itIcon(id, 'ico xs')}<span>${esc(itemNm(id))}</span></button>`).join('')}</span>` : ''}</li>`;
   function viewLoading() {
     const ld = loadingData();
-    wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players.map((p) => p.puuid));
+    wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players);
     loadovSync(ld);
     const b = loadBuild(ld);
     const ic = (id) => (id ? `<button class="bi" data-act="item" data-val="${id}">${itIcon(id, 'ico xs')}</button>` : '');
@@ -2174,12 +2177,12 @@
     let d = null;
     if (ld && loadScreenShown() && D.champs) {
       const P = (p, t) => {
-        const c = byKey(p.champ), r = R.recent[p.puuid], i = R.pinfo[p.puuid], q = i && (i.solo || i.flex);
+        const c = byKey(p.champ), r = recOf(p), i = R.pinfo[p.puuid], q = i && (i.solo || i.flex);
         const role = ld.role.get(p);
         return { champ: c ? c.name : '?', icon: c ? Dd.img.champ(c) : '', name: p.name || '', role: role ? ROLE_NAME[role] : '', me: p === ld.meG,
           rank: q ? `${TIER[q.tier] || q.tier}${q.division ? ' ' + q.division : ''}` : i === undefined ? '…' : 'Non classé', level: i && i.level ? i.level : 0,
-          wr: r === undefined ? '…' : r ? `${r.wins} V / ${r.games - r.wins} D` : '—', wrClass: formOf(r) === 'hot' ? 'pos' : formOf(r) === 'cold' ? 'neg' : '',
-          kda: r === undefined ? '…' : r ? `${f1(r.k)}/${f1(r.d)}/${f1(r.a)} (${f1(r.kda)})` : '—', dmg: c ? dmgOf(c).t : '' };
+          hidden: !!(r && r.hidden), wr: r === undefined ? '…' : !r ? '—' : r.hidden ? 'Masqué' : !r.games ? '0 classée' : `${r.wins} V / ${r.games - r.wins} D`, wrClass: formOf(r) === 'hot' ? 'pos' : formOf(r) === 'cold' ? 'neg' : '',
+          kda: r === undefined ? '…' : !r || r.hidden || !r.games ? '—' : `${f1(r.k)}/${f1(r.d)}/${f1(r.a)} (${f1(r.kda)})`, dmg: c ? dmgOf(c).t : '' };
       };
       d = { teams: ld.teams.map((t, i) => ({ side: t[0] ? t[0].team : (i ? 'CHAOS' : 'ORDER'), mine: i === 0, players: t.map((p) => P(p)) })) };
     }
@@ -2322,7 +2325,7 @@
     if (!D.champs) return '';
     const ld = liveLd(L);
     if (!ld.meG) return '';
-    wantRecent(ld.g.players.map((p) => p.puuid).filter(Boolean));
+    wantRecent(ld.g.players);
     const b = loadBuild(ld);
     const mt = matchupTips(ld, b), tt = teamTips(ld, b && !b.loading ? b : null);
     const ad = adaptBuy(L);
@@ -3058,7 +3061,7 @@
       if (st.game && (!old.game || old.game.gameId !== st.game.gameId)) { R.loadOpp = 0; R.recent = {}; }
       if (/InProgress|Reconnect/.test(st.phase) && !/InProgress|Reconnect/.test(old.phase || '')) { R.inProgressAt = Date.now(); setTimeout(() => { try { if (isLoading() && D.champs) loadovSync(loadingData()); } catch (e) { /* ignoré */ } }, 3100); }
       if (!/InProgress|Reconnect/.test(st.phase)) R.inProgressAt = 0;
-      try { if (isLoading() && D.champs) { const ld = loadingData(); wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players.map((p) => p.puuid)); loadovSync(ld); } else loadovSync(null); } catch (e) { /* ignoré */ }
+      try { if (isLoading() && D.champs) { const ld = loadingData(); wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players); loadovSync(ld); } else loadovSync(null); } catch (e) { /* ignoré */ }
       const auto = !R.cfg || R.cfg.autoMode !== false;
       if (st.phase !== prevPhase) {
         if (st.phase === 'ChampSelect') { R.applied = { runes: '', spells: '' }; S.select.opp = ''; S.select.role = ''; }

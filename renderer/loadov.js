@@ -27,8 +27,8 @@
       const dt = DT[p.dmg];
       h += `<div class="p ${t.mine ? 'mine' : 'theirs'} ${p.me ? 'me' : ''}" style="left:${Math.round(x)}px;${pos};width:${Math.round(w)}px;font-size:${fs.toFixed(1)}px">
         <div class="r"><span class="tier">${esc(p.rank || 'Non classé')}</span><span class="k">${p.level ? 'niv. ' + p.level : ''}</span></div>
-        <div class="r"><span class="k">10 parties</span><span class="${p.wrClass || ''}">${esc(p.wr || '…')}</span></div>
-        <div class="r"><span class="k">KDA</span><span>${esc(p.kda || '…')}</span></div>
+        ${p.hidden ? '<div class="mask">🔒 Masqué</div>' : `<div class="r"><span class="k">10 classées</span><span class="${p.wrClass || ''}">${esc(p.wr || '…')}</span></div>
+        <div class="r"><span class="k">KDA</span><span>${esc(p.kda || '…')}</span></div>`}
         <div class="r"><span class="k">${esc(p.role || '')}</span>${dt ? `<span class="dt ${dt[0]}">${dt[1]}</span>` : ''}</div></div>`;
     }));
     /* Mode réglage : contour des cartes calculées, pour les caler sur le jeu */

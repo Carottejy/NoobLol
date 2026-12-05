@@ -49,6 +49,29 @@ function summarizeHistory(j, puuid, n = 10) {
   return { games: out.length, wins: out.filter((x) => x.win).length, k: sum('k') / out.length, d: sum('d') / out.length, a: sum('a') / out.length, kda: (sum('k') + sum('a')) / Math.max(1, sum('d')) };
 }
 
+const RANKED = new Set([420, 440]);
+function champOf(g, puuid) {
+  const ids = g.participantIdentities || [];
+  const id = ids.find((x) => x.player && x.player.puuid === puuid);
+  const p = (g.participants || []).find((x) => (id ? x.participantId === id.participantId : true));
+  return p ? +p.championId : 0;
+}
+/* Statistiques des n dernières parties classées avec ce champion (remakes exclus) */
+function summarizeRanked(games, puuid, champ, n = 10) {
+  const out = [];
+  for (const g of games.filter((x) => x && RANKED.has(x.queueId) && (x.gameDuration || 0) >= 300).sort((a, b) => (b.gameCreation || 0) - (a.gameCreation || 0))) {
+    if (out.length >= n) break;
+    const ids = g.participantIdentities || [];
+    const id = ids.find((x) => x.player && x.player.puuid === puuid);
+    const p = (g.participants || []).find((x) => (id ? x.participantId === id.participantId : true));
+    if (!p || !p.stats || +p.championId !== +champ) continue;
+    out.push({ win: !!p.stats.win, k: p.stats.kills || 0, d: p.stats.deaths || 0, a: p.stats.assists || 0 });
+  }
+  if (!out.length) return { games: 0, wins: 0, champ: +champ, ranked: true };
+  const sum = (k) => out.reduce((s, x) => s + x[k], 0);
+  return { games: out.length, wins: out.filter((x) => x.win).length, k: sum('k') / out.length, d: sum('d') / out.length, a: sum('a') / out.length, kda: (sum('k') + sum('a')) / Math.max(1, sum('d')), champ: +champ, ranked: true };
+}
+
 function parseLockfile(txt) {
   const p = String(txt || '').trim().split(':');
   if (p.length < 5) return null;
@@ -151,6 +174,22 @@ class LcuWatcher extends EventEmitter {
     const j = await this.get(`/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=0&endIndex=${Math.max(0, n * 2 - 1)}`);
     return summarizeHistory(j, puuid, n);
   }
+  /* Les n dernières parties CLASSÉES (solo/duo et flexible) jouées avec ce champion.
+     Historique masqué par le joueur (le client refuse) → { hidden: true } */
+  async rankedChampStats(puuid, champ, n = 10) {
+    const all = [];
+    for (const [b, e] of [[0, 49], [50, 99]]) {
+      let j;
+      try { j = await this.get(`/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=${b}&endIndex=${e}`); } catch (err) { if (!all.length && (err.status === 403 || err.status === 401)) return { hidden: true }; break; }
+      if (!j && !all.length) return { hidden: true };
+      const games = (j && j.games && j.games.games) || (j && j.games) || [];
+      all.push(...games);
+      if (games.length < e - b + 1) break;
+      const got = all.filter((g) => RANKED.has(g.queueId) && champOf(g, puuid) === +champ).length;
+      if (got >= n) break;
+    }
+    return summarizeRanked(all, puuid, champ, n);
+  }
   /* Rang et niveau d'un joueur, lus dans le client (aucune clé Riot nécessaire) */
   async playerInfo(puuid) {
     const [rk, sm] = await Promise.all([this.get(`/lol-ranked/v1/ranked-stats/${puuid}`).catch(() => null), this.get(`/lol-summoner/v2/summoners/puuid/${puuid}`).catch(() => null)]);
@@ -197,4 +236,4 @@ class LcuWatcher extends EventEmitter {
   }
 }
 
-module.exports = { LcuWatcher, localGet, localRequest, parseLockfile, parseCommandLine, simplifySession, simplifyGame, summarizeHistory };
+module.exports = { summarizeRanked, LcuWatcher, localGet, localRequest, parseLockfile, parseCommandLine, simplifySession, simplifyGame, summarizeHistory };

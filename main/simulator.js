@@ -67,10 +67,12 @@ class SimServer extends EventEmitter {
     if (m === 'GET' && mm) {
       const id = decodeURIComponent(mm[1]), p = S.players[id];
       if (!p) return this.send(res, 404, {});
+      /* Historique masqué par le joueur : le client refuse */
+      if (p.hidden) return this.send(res, 403, { message: 'Historique masqué' });
       const base = 9000 + 100 * Object.keys(S.players).indexOf(id);
-      const games = (p.history || []).map((g, i) => ({ gameId: base + i, platformId: 'EUW1', gameCreation: Date.now() - (i + 1) * 3600000, gameDuration: g.dur || 1800, queueId: 420, gameMode: 'CLASSIC',
+      const games = (p.history || []).map((g, i) => ({ gameId: base + i, platformId: 'EUW1', gameCreation: Date.now() - (i + 1) * 3600000, gameDuration: g.dur || 1800, queueId: i % 4 === 3 ? 400 : i % 2 ? 440 : 420, gameMode: 'CLASSIC',
         participantIdentities: [{ participantId: 1, player: { puuid: id, gameName: p.gameName, tagLine: p.tagLine } }],
-        participants: [{ participantId: 1, championId: g.champ || 0, stats: { win: !!g.win, kills: g.k, deaths: g.d, assists: g.a } }] }));
+        participants: [{ participantId: 1, championId: g.champ || (i % 3 !== 2 ? p.champ || 0 : 0), stats: { win: !!g.win, kills: g.k, deaths: g.d, assists: g.a } }] }));
       return this.send(res, 200, { accountId: 0, games: { gameCount: games.length, games } });
     }
     /* Détail complet d'une partie de l'historique (comme l'onglet Historique du client) : le joueur + 9 autres */

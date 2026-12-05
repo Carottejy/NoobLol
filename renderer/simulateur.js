@@ -50,6 +50,7 @@
       const ti = Math.max(0, Math.min(TIERS.length - 1, TIERS.indexOf(SIM.me.tier) + rnd(3) - 1));
       SIM.players.push({ cell: i, team, role, isMe, champ: 0, hover: 0, locked: false, spells: DEF_SPELLS[role].slice(),
         gameName: nm, tagLine: isMe ? SIM.me.tagLine : pickOne(['EUW', 'FR1', '1234', 'LOL']), legacy: isMe ? 'Ancien' + nm : 'Old' + nm + rnd(99),
+        hidden: !isMe && Math.random() < 0.25, /* historique masqué (comme certains vrais joueurs) */
         puuid: isMe ? 'sim-moi-0000' : `sim-joueur-${i}-${rnd(1e6)}`, level: isMe ? SIM.me.level : 30 + rnd(400),
         tier: isMe ? SIM.me.tier : TIERS[ti], division: isMe ? SIM.me.division : pickOne(['I', 'II', 'III', 'IV']), lp: rnd(100), wins: 20 + rnd(80), losses: 20 + rnd(80),
         /* Historique des 20 dernières parties (forme du moment : plus ou moins bonne selon le joueur) */

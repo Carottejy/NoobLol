@@ -306,23 +306,33 @@ function handlers() {
   });
   /* Dernières parties de chaque joueur (écran de chargement) : historique du client, sinon API Riot (moins de parties) */
   const recentCache = new Map();
-  h('players:recent', async (puuids) => {
+  /* Forme de chaque joueur au chargement : ses 10 dernières parties CLASSÉES avec le champion qu'il joue.
+     list : [{ puuid, champ }] (ou des puuid seuls). Historique masqué → { hidden: true } */
+  h('players:recent', async (list) => {
     const out = {};
-    for (const id of (puuids || []).filter(Boolean).slice(0, 10)) {
-      const c = recentCache.get(id);
-      if (c && Date.now() - c.at < 15 * 60000) { out[id] = c.v; continue; }
+    for (const it of (list || []).slice(0, 10)) {
+      const id = typeof it === 'string' ? it : it && it.puuid, champ = typeof it === 'string' ? 0 : +(it && it.champ) || 0;
+      const key = `${id || ''}:${champ}`;
+      if (!id) { out[key] = { hidden: true }; continue; }
+      const c = recentCache.get(key);
+      if (c && Date.now() - c.at < 15 * 60000) { out[key] = c.v; continue; }
       let v = null;
-      if (lcu.creds) v = await lcu.recentStats(id, 10).catch(() => null);
+      if (lcu.creds) v = await (champ ? lcu.rankedChampStats(id, champ, 10) : lcu.recentStats(id, 10)).catch(() => null);
       if (!v && cfg.getApiKey() && !sim) {
         try {
-          const ids = await api.matchIds(id, { queue: 0, count: 5 }, 4);
-          const list = [];
-          for (const mid of ids) { const m = await api.match(mid, 4).catch(() => null); const p = m && m.info.participants.find((x) => x.puuid === id); if (p && !p.gameEndedInEarlySurrender) list.push({ win: p.win, k: p.kills, d: p.deaths, a: p.assists }); }
-          if (list.length) { const s = (k) => list.reduce((a, x) => a + x[k], 0); v = { games: list.length, wins: list.filter((x) => x.win).length, k: s('k') / list.length, d: s('d') / list.length, a: s('a') / list.length, kda: (s('k') + s('a')) / Math.max(1, s('d')) }; }
-        } catch (e) { v = null; }
+          const ids = await api.matchIds(id, { queue: 420, count: champ ? 15 : 10 }, 4);
+          const L2 = [];
+          for (const mid of ids) {
+            if (L2.length >= 10) break;
+            const m = await api.match(mid, 4).catch(() => null); const p = m && m.info.participants.find((x) => x.puuid === id);
+            if (p && !p.gameEndedInEarlySurrender && (!champ || +p.championId === champ)) L2.push({ win: p.win, k: p.kills, d: p.deaths, a: p.assists });
+          }
+          const sm = (k) => L2.reduce((a, x) => a + x[k], 0);
+          v = L2.length ? { games: L2.length, wins: L2.filter((x) => x.win).length, k: sm('k') / L2.length, d: sm('d') / L2.length, a: sm('a') / L2.length, kda: (sm('k') + sm('a')) / Math.max(1, sm('d')), champ, ranked: true } : { games: 0, wins: 0, champ, ranked: true };
+        } catch (e) { v = e && (e.status === 403 || e.status === 404) ? { hidden: true } : null; }
       }
-      if (v) recentCache.set(id, { at: Date.now(), v });
-      out[id] = v;
+      if (v) recentCache.set(key, { at: Date.now(), v });
+      out[key] = v;
     }
     return out;
   });
