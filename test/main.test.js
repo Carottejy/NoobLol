@@ -640,5 +640,7 @@ test('chargement : 10 dernières parties classées avec le champion joué, histo
   assert.equal(summarizeRanked(games, 'x', 12, 10).games, 0);
   const w = Object.create(LcuWatcher.prototype);
   w.get = async () => { throw Object.assign(new Error('refusé'), { status: 403 }); };
-  assert.deepEqual(await w.rankedChampStats('x', 50), { hidden: true });
+  assert.equal((await w.rankedChampStats('x', 50)).hidden, true);
+  w.get = async () => ({ games: { gameCount: 0, games: [] } });
+  assert.equal((await w.rankedChampStats('x', 50)).hidden, true);
 });

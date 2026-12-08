@@ -1,6 +1,10 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.22.0';
+var APP_VERSION = '3.22.1';
 var APP_RELEASES = [
+  { v: '3.22.1', date: '2026-12-08', notes: [
+    'Correction : au chargement, les parties classées avec le champion affichaient toujours 0 et l\'encart « Masqué » n\'apparaissait pas. L\'historique des autres joueurs est maintenant lu par tranches de 20 parties (ce que le client accepte), et un historique vide ou refusé s\'affiche « 🔒 Masqué ».',
+    'Diagnostic : la réponse du client pour chaque joueur est enregistrée dans « diagnostic-chargement.json » (dossier des données, bouton dans Réglages), à envoyer en cas de souci.',
+  ]},
   { v: '3.22.0', date: '2026-12-05', notes: [
     'Chargement : la forme de chaque joueur porte maintenant sur ses 10 dernières parties CLASSÉES (solo/duo et flexible) avec le champion qu\'il joue dans cette partie : victoires/défaites et KDA moyen. « aucune partie classée » s\'il n\'en a pas joué avec ce champion.',
     'Quand un joueur a masqué son historique (ou que son nom est caché), un encart « 🔒 Masqué » s\'affiche à la place, dans l\'appli et sur l\'incrustation par-dessus l\'écran de chargement.',

@@ -334,6 +334,8 @@ function handlers() {
       if (v) recentCache.set(key, { at: Date.now(), v });
       out[key] = v;
     }
+    /* Diagnostic : ce que le client a répondu pour chaque joueur (à envoyer en cas de souci) */
+    try { fs.writeFileSync(path.join(app.getPath('userData'), 'diagnostic-chargement.json'), JSON.stringify({ quand: new Date().toISOString(), resultats: out, client: lcu.histDiag || {} }, null, 1)); } catch (e) { /* ignoré */ }
     return out;
   });
   h('postgame:get', () => post.data);
