@@ -192,24 +192,35 @@ class LcuWatcher extends EventEmitter {
   }
   /* Les n dernières parties CLASSÉES (solo/duo et flexible) jouées avec ce champion.
      Historique masqué par le joueur (le client refuse) → { hidden: true } */
-  async rankedChampStats(puuid, champ, n = 10) {
-    /* Le client ne donne l'historique des autres joueurs que par tranches de 20 parties */
-    const all = [], seen = new Set(), diag = { puuid, champ: +champ, pages: [] };
+  /* Historique public d'un joueur (jusqu'à 100 parties), par tranches de 20 comme le client l'accepte. Gardé 10 min.
+     Historique masqué (refusé ou vide) → { hidden: true } */
+  async history(puuid) {
+    this.histCache = this.histCache || new Map();
+    const c = this.histCache.get(puuid);
+    if (c && Date.now() - c.at < 10 * 60000) return c.v;
+    const all = [], seen = new Set(), diag = { puuid, pages: [] };
     this.histDiag = this.histDiag || {}; this.histDiag[puuid] = diag;
+    let v = null;
     for (let b = 0; b < 100; b += 20) {
       let j;
-      try { j = await this.get(`/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=${b}&endIndex=${b + 19}`); } catch (err) { diag.pages.push({ b, erreur: err.status || String(err.message || err) }); if (!all.length) return { hidden: true, why: err.status || 'erreur' }; break; }
+      try { j = await this.get(`/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=${b}&endIndex=${b + 19}`); } catch (err) { diag.pages.push({ b, erreur: err.status || String(err.message || err) }); if (!all.length) v = { hidden: true, why: err.status || 'erreur' }; break; }
       const games = (j && j.games && j.games.games) || (j && Array.isArray(j.games) ? j.games : []) || [];
       diag.pages.push({ b, recu: games.length, cles: j ? Object.keys(j).slice(0, 8) : null, files: games.slice(0, 20).map((g) => `${g.queueId}:${champOf(g, puuid)}`) });
       /* aucune partie dès la première tranche : historique masqué (un joueur classé a forcément des parties) */
-      if (!all.length && !games.length) return { hidden: true, why: j ? 'vide' : 'absent' };
+      if (!all.length && !games.length) { v = { hidden: true, why: j ? 'vide' : 'absent' }; break; }
       const fresh = games.filter((g) => g && !seen.has(g.gameId));
       fresh.forEach((g) => seen.add(g.gameId));
       all.push(...fresh);
       if (games.length < 20 || !fresh.length) break;
-      if (all.filter((g) => RANKED.has(g.queueId) && champOf(g, puuid) === +champ).length >= n) break;
     }
-    return summarizeRanked(all, puuid, champ, n);
+    if (!v) v = { games: all };
+    this.histCache.set(puuid, { at: Date.now(), v });
+    return v;
+  }
+  async rankedChampStats(puuid, champ, n = 10) {
+    const h = await this.history(puuid);
+    if (h.hidden) return { hidden: true, why: h.why };
+    return summarizeRanked(h.games, puuid, champ, n);
   }
   /* Rang et niveau d'un joueur, lus dans le client (aucune clé Riot nécessaire) */
   async playerInfo(puuid) {

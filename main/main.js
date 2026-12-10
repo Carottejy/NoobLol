@@ -15,6 +15,7 @@ const { SimServer } = require('./simulator');
 const { DamageTypes } = require('./damage');
 const statsFile = require('./statsfile');
 const { clientMatchApi, withFallback } = require('./lcumatch');
+const { playerTags } = require('./tags');
 const { seedPath, applySeed } = require('./seed');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -306,6 +307,24 @@ function handlers() {
   });
   /* Dernières parties de chaque joueur (écran de chargement) : historique du client, sinon API Riot (moins de parties) */
   const recentCache = new Map();
+  /* Étiquettes de chaque joueur (OTP, débutant avec ce champion, séries, style de jeu…) : list [{ puuid, champ, role }] */
+  const tagsCache = new Map();
+  h('players:tags', async (list) => {
+    const out = {};
+    for (const it of (list || []).slice(0, 10)) {
+      const id = it && it.puuid, champ = +(it && it.champ) || 0, key = `${id || ''}:${champ}`;
+      if (!id || !lcu.creds) { out[key] = id ? null : { hidden: true }; continue; }
+      const c = tagsCache.get(key);
+      if (c && Date.now() - c.at < 10 * 60000) { out[key] = c.v; continue; }
+      const h = await lcu.history(id).catch(() => null);
+      let v = null;
+      if (h && h.hidden) v = { hidden: true };
+      else if (h) { const info = await lcu.playerInfo(id).catch(() => null); v = { tags: playerTags(h.games, id, champ, info, it.role || '') }; }
+      if (v) tagsCache.set(key, { at: Date.now(), v });
+      out[key] = v;
+    }
+    return out;
+  });
   /* Forme de chaque joueur au chargement : ses 10 dernières parties CLASSÉES avec le champion qu'il joue.
      list : [{ puuid, champ }] (ou des puuid seuls). Historique masqué → { hidden: true } */
   h('players:recent', async (list) => {

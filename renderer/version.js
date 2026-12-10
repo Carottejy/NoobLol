@@ -1,6 +1,10 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.22.2';
+var APP_VERSION = '3.23.0';
 var APP_RELEASES = [
+  { v: '3.23.0', date: '2026-12-10', notes: [
+    'Étiquettes de joueurs (façon Porofessor), calculées sur l\'historique public de chaque joueur : OTP ou Main d\'un champion, Débutant / Très bon / En difficulté avec le champion qu\'il joue, séries de victoires ou de défaites, Joueur agressif ou Laner passif, Meurt souvent / rarement, Gros farmer, Bonne ou peu de vision, Retour de pause, Smurf possible, Gagne beaucoup, Saison difficile, Très actif en classée. Survole une étiquette pour le détail.',
+    'Elles s\'affichent à la sélection (carte « 🏷️ Étiquettes des joueurs », pour ton équipe ; les adversaires sont masqués par le client en classée) et sur les cartes de l\'écran de chargement pour les 10 joueurs.',
+  ]},
   { v: '3.22.2', date: '2026-12-10', notes: [
     'Correction : un joueur au profil masqué n\'avait pas d\'encart au chargement (appli et incrustation), car le client ne le met pas dans la liste des équipes. Il est maintenant retrouvé grâce à la liste des champions choisis et affiché avec « 🔒 Profil masqué » / « 🔒 Masqué ».',
     'Sélection : nouvelle carte « 🏷️ Étiquettes des joueurs » avec le Riot ID (nom#étiquette) de chaque joueur, à copier d\'un clic. Les adversaires restent masqués par le client pendant la sélection.',

@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('noob', {
   progov: { update: (d) => call('progov:update', d), size: (w, h) => call('progov:size', w, h), reset: () => call('progov:reset'), onData: on('progov:data') },
   loadov: { update: (d) => call('loadov:update', d), onData: on('loadov:data') },
   overlay: { update: (d) => call('overlay:update', d), reset: () => call('overlay:reset'), onData: on('overlay:data'), openItem: (id) => call('overlay:openItem', id), onOpenItem: on('open:item') },
-  players: { info: (ids) => call('players:info', ids), recent: (ids) => call('players:recent', ids) },
+  players: { info: (ids) => call('players:info', ids), recent: (ids) => call('players:recent', ids), tags: (list) => call('players:tags', list) },
   postgame: { get: () => call('postgame:get'), load: (id, puuid) => call('postgame:load', id, puuid), on: on('postgame') },
   sim: { open: () => call('sim:open'), isOpen: () => call('sim:isOpen'), push: (s) => call('sim:push', s), ports: () => call('sim:ports'), onAction: on('sim:action'), onState: on('sim:state') },
   openExternal: (u) => call('open:external', u), openData: () => call('app:openData'), openNsm: () => call('app:openNsm'),

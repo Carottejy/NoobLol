@@ -853,3 +853,11 @@ body[data-mode=select] .topbar { max-width: none; }
 .rid .rr { width: 16px; text-align: center; flex: none; }
 .ridb { background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ridb:hover b { text-decoration: underline; }
+/* v3.23 : étiquettes de joueurs */
+.rids .rid { display: block; padding: 4px 0; border-top: 1px solid var(--line); }
+.rids .rid:first-of-type { border-top: 0; }
+.ptags { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0 2px; }
+.ptag { font-size: .7rem; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel2); white-space: nowrap; cursor: default; }
+.ptag.pos { border-color: rgba(95, 209, 138, .55); color: #8fe3ad; }
+.ptag.neg { border-color: rgba(232, 96, 106, .55); color: #f0959b; }
+.ptag.neu { color: var(--muted); }

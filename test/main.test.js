@@ -644,3 +644,15 @@ test('chargement : 10 dernières parties classées avec le champion joué, histo
   w.get = async () => ({ games: { gameCount: 0, games: [] } });
   assert.equal((await w.rankedChampStats('x', 50)).hidden, true);
 });
+
+test('étiquettes de joueurs : OTP, débutant avec le champion, série, style de jeu', () => {
+  const { playerTags } = require('../main/tags');
+  const G = (i, champ, win, st) => ({ gameId: i, queueId: 420, mapId: 11, gameDuration: 1800, gameCreation: Date.now() - i * 3600000, participantIdentities: [{ participantId: 1, player: { puuid: 'x' } }], participants: [{ participantId: 1, championId: champ, stats: Object.assign({ win, kills: 8, deaths: 8, assists: 6, totalMinionsKilled: 240, neutralMinionsKilled: 0, visionScore: 10, firstBloodKill: i % 2 === 0 }, st || {}) }] });
+  const games = Array.from({ length: 20 }, (_, i) => G(i, 54, i < 4));
+  const t = playerTags(games, 'x', 17, { level: 300, solo: { wins: 10, losses: 10 } }, 'top');
+  const names = t.map((x) => x.t);
+  assert.ok(names.includes('OTP') && t.find((x) => x.t === 'OTP').champ === 54);
+  assert.ok(names.includes('Débutant avec'));
+  assert.ok(names.includes("4 victoires d'affilée"));
+  assert.ok(names.includes('Joueur agressif') && names.includes('Meurt souvent') && names.includes('Gros farmer'));
+});

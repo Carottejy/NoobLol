@@ -826,9 +826,11 @@
     if (!sd.live || !sd.cs) return '';
     const line = (p, mine) => {
       const c = byKey(p.champ), id = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : '';
-      return `<div class="rid ${p.isMe ? 'me' : ''}">${cIcon(c, 'ico xs')}<span class="small muted rr">${p.role ? ROLE_IC[p.role] : ''}</span>${id ? `<button class="ridb" data-act="copyId" data-val="${esc(id)}" title="Copier"><b>${esc(p.name)}</b><span class="muted">${p.tag ? '#' + esc(p.tag) : ''}</span></button>` : `<span class="small muted">🔒 ${mine ? 'profil masqué' : 'masqué par le client'}</span>`}</div>`;
+      return `<div class="rid ${p.isMe ? 'me' : ''}"><div class="row nw" style="gap:5px;margin:0">${cIcon(c, 'ico xs')}<span class="small muted rr">${p.role ? ROLE_IC[p.role] : ''}</span>${id ? `<button class="ridb" data-act="copyId" data-val="${esc(id)}" title="Copier le Riot ID"><b>${esc(p.name)}</b><span class="muted">${p.tag ? '#' + esc(p.tag) : ''}</span></button>` : `<span class="small muted">${mine ? 'Joueur' : 'Adversaire'}</span>`}</div><div class="ptags">${p.puuid || mine ? tagChips(p) : '<span class="ptag neu">🔒 masqué par le client</span>'}</div></div>`;
     };
-    return `<div class="card"><h2>🏷️ Étiquettes des joueurs <span class="small muted">(Riot ID, clic pour copier)</span></h2><div class="rids"><div><div class="small muted">🟦 Mon équipe</div>${sd.cs.myTeam.map((p) => line(p, true)).join('')}</div><div><div class="small muted">🟥 Adversaires</div>${sd.cs.theirTeam.length ? sd.cs.theirTeam.map((p) => line(p, false)).join('') : '<p class="small muted">Inconnus pendant la sélection.</p>'}</div></div></div>`;
+    wantTags(sd.cs.myTeam.concat(sd.cs.theirTeam).filter((p) => p.puuid));
+    const known = sd.cs.theirTeam.some((p) => p.puuid);
+    return `<div class="card"><h2>🏷️ Étiquettes des joueurs</h2><p class="small muted" style="margin:0 0 4px">D'après leurs dernières parties (historique public du client). Clic sur un nom pour copier son Riot ID.</p><div class="rids"><div><div class="small muted">🟦 Mon équipe</div>${sd.cs.myTeam.map((p) => line(p, true)).join('')}</div>${known ? `<div><div class="small muted">🟥 Adversaires</div>${sd.cs.theirTeam.map((p) => line(p, false)).join('')}</div>` : ''}</div>${known ? '' : '<p class="small muted" style="margin:4px 0 0">🟥 Adversaires : masqués par le client pendant la sélection, leurs étiquettes apparaîtront au chargement.</p>'}</div>`;
   }
   function faceOff(sd, opp) {
     const rows = ROLE_ORDER.map((r) => ({ r, ally: null, enemy: 0 }));
@@ -1644,6 +1646,26 @@
   /* =====================================================================
      ÉCRAN DE CHARGEMENT : les 10 joueurs, mon match-up, le build conseillé, les conseils
      ===================================================================== */
+  /* Étiquettes de joueurs (OTP, débutant avec ce champion, séries, style de jeu…) */
+  R.tags = R.tags || {}; R.tagsPending = R.tagsPending || new Set();
+  function wantTags(players, roleOf) {
+    if (!NB || !NB.players.tags) return;
+    const miss = (players || []).filter((p) => p && p.puuid && !(rkey(p) in R.tags) && !R.tagsPending.has(rkey(p)));
+    if (!miss.length) return;
+    miss.forEach((p) => R.tagsPending.add(rkey(p)));
+    NB.players.tags(miss.map((p) => ({ puuid: p.puuid, champ: +p.champ || 0, role: (roleOf && roleOf(p)) || p.role || '' }))).then((res) => { miss.forEach((p) => { R.tags[rkey(p)] = (res || {})[rkey(p)] || null; }); })
+      .catch(() => { miss.forEach((p) => { R.tags[rkey(p)] = null; }); })
+      .finally(() => { miss.forEach((p) => R.tagsPending.delete(rkey(p))); soon(); });
+  }
+  function tagChips(p, max) {
+    if (!p || !p.puuid) return '<span class="ptag neu">🔒 profil masqué</span>';
+    const v = R.tags[rkey(p)];
+    if (v === undefined) return '<span class="small muted">…</span>';
+    if (!v) return '';
+    if (v.hidden) return '<span class="ptag neu">🔒 historique masqué</span>';
+    const cn = (id) => (byKey(id) || {}).name || '';
+    return v.tags.slice(0, max || 8).map((t) => `<span class="ptag ${t.k}" title="${esc(t.sub || '')}">${esc(t.t)}${t.champ ? ' ' + esc(cn(t.champ)) : ''}</span>`).join('') || '<span class="small muted">rien de marquant</span>';
+  }
   /* Forme d'un joueur : ses 10 dernières parties classées avec le champion qu'il joue (clé : puuid + champion) */
   const rkey = (p) => `${(p && p.puuid) || ''}:${+((p && p.champ) || 0)}`;
   const recOf = (p) => R.recent[rkey(p)];
@@ -1700,6 +1722,7 @@
     return `<div class="ldc ${enemy ? 'enemy' : 'ally'} ${p === ld.meG ? 'me' : ''} ${isOpp ? 'opp' : ''}" ${enemy ? `data-act="loadOpp" data-val="${p.champ}" title="Désigner comme mon adversaire de voie"` : ''}>
       <div class="ldh">${cIcon(c, 'ico')}<div class="grow"><b class="ell">${esc(c ? c.name : '?')}</b><span class="small muted ell">${role ? ROLE_IC[role] + ' ' + ROLE_NAME[role] + ' · ' : ''}${esc(p.name || '')}</span></div>${isOpp ? '<span class="tag gold">adversaire</span>' : p === ld.meG ? '<span class="tag gold">toi</span>' : ''}</div>
       <div class="ldr">${!p.puuid ? '<span class="rk unr">🔒 Profil masqué</span>' : rankTag(p.puuid) || '<span class="rk unr">…</span>'}</div>
+      ${p.puuid && !(R.tags[rkey(p)] || {}).hidden ? `<div class="ptags">${tagChips(p, 5)}</div>` : ''}
       ${r && r.hidden ? '<div class="ldmask" title="Ce joueur a masqué son historique">🔒 Masqué</div>' : `<div class="ldr"><span class="muted small" title="10 dernières parties classées avec ce champion">10 classées ${c ? esc(c.name) : ''}</span><b class="${f === 'hot' ? 'pos' : f === 'cold' ? 'neg' : ''}">${recentTxt(r)}${f === 'hot' ? ' 🔥' : ''}</b></div>
       <div class="ldr"><span class="muted small">KDA moyen</span><span>${kdaTxt(r)}</span></div>`}
       <div class="ldr"><span class="muted small">Dégâts</span>${c ? dmgTag(c) : ''}</div></div>`;
@@ -2134,7 +2157,7 @@
   const tipLi = (x) => `<li>${esc(x.t)}${x.items.length ? `<span class="tipit">${x.items.map((id) => `<button class="bi" data-act="item" data-val="${id}" title="${esc(itemNm(id))}">${itIcon(id, 'ico xs')}<span>${esc(itemNm(id))}</span></button>`).join('')}</span>` : ''}</li>`;
   function viewLoading() {
     const ld = loadingData();
-    wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players);
+    wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players); wantTags(ld.g.players, (p) => ld.role.get(p));
     loadovSync(ld);
     const b = loadBuild(ld);
     const ic = (id) => (id ? `<button class="bi" data-act="item" data-val="${id}">${itIcon(id, 'ico xs')}</button>` : '');
@@ -3071,7 +3094,7 @@
       if (st.game && (!old.game || old.game.gameId !== st.game.gameId)) { R.loadOpp = 0; R.recent = {}; }
       if (/InProgress|Reconnect/.test(st.phase) && !/InProgress|Reconnect/.test(old.phase || '')) { R.inProgressAt = Date.now(); setTimeout(() => { try { if (isLoading() && D.champs) loadovSync(loadingData()); } catch (e) { /* ignoré */ } }, 3100); }
       if (!/InProgress|Reconnect/.test(st.phase)) R.inProgressAt = 0;
-      try { if (isLoading() && D.champs) { const ld = loadingData(); wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players); loadovSync(ld); } else loadovSync(null); } catch (e) { /* ignoré */ }
+      try { if (isLoading() && D.champs) { const ld = loadingData(); wantInfo(ld.g.players.map((p) => p.puuid)); wantRecent(ld.g.players); wantTags(ld.g.players, (p) => ld.role.get(p)); loadovSync(ld); } else loadovSync(null); } catch (e) { /* ignoré */ }
       const auto = !R.cfg || R.cfg.autoMode !== false;
       if (st.phase !== prevPhase) {
         if (st.phase === 'ChampSelect') { R.applied = { runes: '', spells: '' }; S.select.opp = ''; S.select.role = ''; }
