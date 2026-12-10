@@ -13,7 +13,7 @@ const ROLES = new Set(['top', 'jungle', 'mid', 'adc', 'support']);
 /* ---------- Lecture du format compact « class X: a,b » + X(…) renvoyé par certains outils ---------- */
 function parseDsl(text) {
   const classes = {};
-  const lines = String(text).split('\n');
+  const lines = String(text).split(/\r?\n/);
   let i = 0;
   for (; i < lines.length; i++) {
     const m = /^class (\w+): ?(.*)$/.exec(lines[i]);
