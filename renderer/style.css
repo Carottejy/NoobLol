@@ -846,3 +846,10 @@ body[data-mode=select] .topbar { max-width: none; }
 .sel3 .pair .ico, .sel3 .pair img { width: 24px; height: 24px; }
 /* v3.22 : historique masqué au chargement */
 .ldmask { margin: 3px 0; padding: 8px 6px; text-align: center; font-weight: 700; color: var(--muted); background: var(--panel2); border: 1px dashed var(--line); border-radius: 8px; }
+/* v3.22.2 : Riot ID des joueurs à la sélection */
+.rids { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.rid { display: flex; align-items: center; gap: 5px; padding: 2px 0; min-width: 0; }
+.rid.me .ridb b { color: var(--accent2); }
+.rid .rr { width: 16px; text-align: center; flex: none; }
+.ridb { background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ridb:hover b { text-decoration: underline; }

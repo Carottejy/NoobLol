@@ -113,7 +113,23 @@ function simplifyGame(gs) {
   const map = (arr, team) => (arr || []).map((p) => ({ puuid: p.puuid || '', champ: p.championId || 0, team, name: p.gameName || p.summonerName || '', tag: p.tagLine || '',
     role: POS[String(p.selectedPosition || p.assignedPosition || '').toLowerCase()] || '', spells: [p.spell1Id || 0, p.spell2Id || 0],
     aliases: [...new Set([p.gameName, p.summonerName, p.internalName, p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : ''].filter(Boolean))] }));
-  return { gameId: gd.gameId || 0, queueId: (gd.queue || {}).id || 0, players: map(gd.teamOne, 'ORDER').concat(map(gd.teamTwo, 'CHAOS')), ended: false };
+  const players = map(gd.teamOne, 'ORDER').concat(map(gd.teamTwo, 'CHAOS'));
+  /* Joueurs au profil masqué : le client peut les omettre des équipes ou y cacher leur champion.
+     On les complète avec la liste des champions choisis (playerChampionSelections), pour toujours avoir 10 joueurs. */
+  const sels = (gd.playerChampionSelections || []).filter((x) => x && x.championId);
+  sels.forEach((x) => {
+    if (players.some((p) => p.champ === x.championId)) return;
+    const blank = players.find((p) => !p.champ && ((x.puuid && p.puuid === x.puuid) || (!x.puuid && (p.spells[0] === x.spell1Id && p.spells[1] === x.spell2Id))));
+    if (blank) { blank.champ = x.championId; blank.hidden = !blank.name; return; }
+    const n1 = players.filter((p) => p.team === 'ORDER').length, n2 = players.filter((p) => p.team === 'CHAOS').length;
+    if (n1 >= 5 && n2 >= 5) return;
+    players.push({ puuid: x.puuid && !/^0+(-0+)*$/.test(x.puuid) ? x.puuid : '', champ: x.championId, team: n1 <= n2 ? 'ORDER' : 'CHAOS', name: '', tag: '', role: '', spells: [x.spell1Id || 0, x.spell2Id || 0], aliases: [], hidden: true });
+  });
+  players.forEach((p) => { if (!p.name && !p.puuid) p.hidden = true; });
+  return { gameId: gd.gameId || 0, queueId: (gd.queue || {}).id || 0, players, ended: false,
+    /* résumé pour le diagnostic du chargement */
+    raw: { equipe1: (gd.teamOne || []).length, equipe2: (gd.teamTwo || []).length, selections: (gd.playerChampionSelections || []).length,
+      cachés: (gd.teamOne || []).concat(gd.teamTwo || []).filter((p) => !p.puuid || !(p.gameName || p.summonerName)).map((p) => ({ cles: Object.keys(p).slice(0, 20), champ: p.championId || 0 })) } };
 }
 
 class LcuWatcher extends EventEmitter {

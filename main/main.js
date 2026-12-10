@@ -335,7 +335,7 @@ function handlers() {
       out[key] = v;
     }
     /* Diagnostic : ce que le client a répondu pour chaque joueur (à envoyer en cas de souci) */
-    try { fs.writeFileSync(path.join(app.getPath('userData'), 'diagnostic-chargement.json'), JSON.stringify({ quand: new Date().toISOString(), resultats: out, client: lcu.histDiag || {} }, null, 1)); } catch (e) { /* ignoré */ }
+    try { fs.writeFileSync(path.join(app.getPath('userData'), 'diagnostic-chargement.json'), JSON.stringify({ quand: new Date().toISOString(), partie: lcu.state.game ? lcu.state.game.raw : null, joueurs: lcu.state.game ? lcu.state.game.players.map((p) => ({ equipe: p.team, champ: p.champ, nom: p.name ? 'oui' : 'non', puuid: p.puuid ? 'oui' : 'non', masque: !!p.hidden })) : null, resultats: out, client: lcu.histDiag || {} }, null, 1)); } catch (e) { /* ignoré */ }
     return out;
   });
   h('postgame:get', () => post.data);

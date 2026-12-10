@@ -821,6 +821,15 @@
     return sd.enemies.find((k) => sd.enemyRoles[k] === sd.myRole) || 0;
   }
   /* Face-à-face par rôle : top / jungle / mid / support / adc */
+  /* Riot ID (nom de jeu + étiquette #) de chaque joueur pendant la sélection ; clic = copier */
+  function riotIdsCard(sd) {
+    if (!sd.live || !sd.cs) return '';
+    const line = (p, mine) => {
+      const c = byKey(p.champ), id = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : '';
+      return `<div class="rid ${p.isMe ? 'me' : ''}">${cIcon(c, 'ico xs')}<span class="small muted rr">${p.role ? ROLE_IC[p.role] : ''}</span>${id ? `<button class="ridb" data-act="copyId" data-val="${esc(id)}" title="Copier"><b>${esc(p.name)}</b><span class="muted">${p.tag ? '#' + esc(p.tag) : ''}</span></button>` : `<span class="small muted">🔒 ${mine ? 'profil masqué' : 'masqué par le client'}</span>`}</div>`;
+    };
+    return `<div class="card"><h2>🏷️ Étiquettes des joueurs <span class="small muted">(Riot ID, clic pour copier)</span></h2><div class="rids"><div><div class="small muted">🟦 Mon équipe</div>${sd.cs.myTeam.map((p) => line(p, true)).join('')}</div><div><div class="small muted">🟥 Adversaires</div>${sd.cs.theirTeam.length ? sd.cs.theirTeam.map((p) => line(p, false)).join('') : '<p class="small muted">Inconnus pendant la sélection.</p>'}</div></div></div>`;
+  }
   function faceOff(sd, opp) {
     const rows = ROLE_ORDER.map((r) => ({ r, ally: null, enemy: 0 }));
     const leftovers = [];
@@ -892,7 +901,7 @@
     h += `<div class="card"><div class="row"><b>Mon rôle :</b>${ROLES.map((r) => `<button class="chip ${role === r ? 'on' : ''}" data-act="selRole" data-val="${r}">${ROLE_IC[r]} ${ROLE_NAME[r]}</button>`).join('')}
       ${S.select.role ? `<button class="chip" data-act="selRole" data-val="">↩ Détection automatique</button>` : (role ? `<span class="muted small">Rôle ${ROLE_SRC[sd.roleSrc] || ''}</span>` : '<span class="muted small">Rôle pas encore détecté</span>')}</div></div>`;
     /* 3 colonnes : équipes et match-up | runes et sorts | objets */
-    const leftTop = faceOff(sd, opp);
+    const leftTop = faceOff(sd, opp) + riotIdsCard(sd);
     let leftTips = '';
     if (opp) { const oc = byKey(opp); const f = needFull(oc.id); if (f) leftTips = tipsCards(f, 'enemy'); }
     const left = leftTop + leftTips;
@@ -1690,7 +1699,7 @@
     const isOpp = enemy && ld.oppG === p;
     return `<div class="ldc ${enemy ? 'enemy' : 'ally'} ${p === ld.meG ? 'me' : ''} ${isOpp ? 'opp' : ''}" ${enemy ? `data-act="loadOpp" data-val="${p.champ}" title="Désigner comme mon adversaire de voie"` : ''}>
       <div class="ldh">${cIcon(c, 'ico')}<div class="grow"><b class="ell">${esc(c ? c.name : '?')}</b><span class="small muted ell">${role ? ROLE_IC[role] + ' ' + ROLE_NAME[role] + ' · ' : ''}${esc(p.name || '')}</span></div>${isOpp ? '<span class="tag gold">adversaire</span>' : p === ld.meG ? '<span class="tag gold">toi</span>' : ''}</div>
-      <div class="ldr">${rankTag(p.puuid) || '<span class="rk unr">…</span>'}</div>
+      <div class="ldr">${!p.puuid ? '<span class="rk unr">🔒 Profil masqué</span>' : rankTag(p.puuid) || '<span class="rk unr">…</span>'}</div>
       ${r && r.hidden ? '<div class="ldmask" title="Ce joueur a masqué son historique">🔒 Masqué</div>' : `<div class="ldr"><span class="muted small" title="10 dernières parties classées avec ce champion">10 classées ${c ? esc(c.name) : ''}</span><b class="${f === 'hot' ? 'pos' : f === 'cold' ? 'neg' : ''}">${recentTxt(r)}${f === 'hot' ? ' 🔥' : ''}</b></div>
       <div class="ldr"><span class="muted small">KDA moyen</span><span>${kdaTxt(r)}</span></div>`}
       <div class="ldr"><span class="muted small">Dégâts</span>${c ? dmgTag(c) : ''}</div></div>`;
@@ -2180,7 +2189,7 @@
         const c = byKey(p.champ), r = recOf(p), i = R.pinfo[p.puuid], q = i && (i.solo || i.flex);
         const role = ld.role.get(p);
         return { champ: c ? c.name : '?', icon: c ? Dd.img.champ(c) : '', name: p.name || '', role: role ? ROLE_NAME[role] : '', me: p === ld.meG,
-          rank: q ? `${TIER[q.tier] || q.tier}${q.division ? ' ' + q.division : ''}` : i === undefined ? '…' : 'Non classé', level: i && i.level ? i.level : 0,
+          rank: !p.puuid ? 'Profil masqué' : q ? `${TIER[q.tier] || q.tier}${q.division ? ' ' + q.division : ''}` : i === undefined ? '…' : 'Non classé', level: i && i.level ? i.level : 0,
           hidden: !!(r && r.hidden), wr: r === undefined ? '…' : !r ? '—' : r.hidden ? 'Masqué' : !r.games ? '0 classée' : `${r.wins} V / ${r.games - r.wins} D`, wrClass: formOf(r) === 'hot' ? 'pos' : formOf(r) === 'cold' ? 'neg' : '',
           kda: r === undefined ? '…' : !r || r.hidden || !r.games ? '—' : `${f1(r.k)}/${f1(r.d)}/${f1(r.a)} (${f1(r.kda)})`, dmg: c ? dmgOf(c).t : '' };
       };
@@ -2855,6 +2864,7 @@
       case 'nsmCat': { S.nsmPick = S.nsmPick || {}; S.nsmPick[`${el.dataset.champ}:${el.dataset.role}`] = { cat: v }; save(); render(true); break; }
       case 'nsmPickB': { S.nsmPick = S.nsmPick || {}; S.nsmPick[`${el.dataset.champ}:${el.dataset.role}`] = { cat: el.dataset.cat, n: +v }; save(); R.ovKey = ''; toast('🧠 Build suivi en jeu'); render(true); break; }
       case 'openNsm': NB.openNsm().then((r) => { if (r) toast('Fichier introuvable'); }).catch(() => {}); break;
+      case 'copyId': try { navigator.clipboard.writeText(v).then(() => toast('📋 ' + v + ' copié')); } catch (e) { /* presse-papiers indisponible */ } break;
       case 'nsmToggle': S.opt.nsm = !S.opt.nsm; save(); R.loadMemo = null; R.ovKey = ''; toast(S.opt.nsm ? '🧠 NoobStatMotor activé : les builds sont calculés par règles' : 'Builds d\'après les statistiques du collecteur'); render(true); break;
       case 'pvReset': NB.progov.reset().then(() => toast('Encart « Ma progression » replacé')).catch(() => {}); break;
       case 'ovReset': NB.overlay.reset().then(() => toast('Encart replacé en bas de l\'écran du jeu')).catch(() => {}); break;

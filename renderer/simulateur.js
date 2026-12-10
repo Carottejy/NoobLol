@@ -95,7 +95,10 @@
   }
   function gameflow() {
     const m = (p) => ({ puuid: p.puuid, championId: p.champ, gameName: p.gameName, tagLine: p.tagLine, summonerName: p.legacy, internalName: p.legacy, selectedPosition: SIM.positions ? p.role.toUpperCase() : '', spell1Id: p.spells[0], spell2Id: p.spells[1] });
-    return { gameData: { gameId: SIM.gameId, queue: { id: SIM.queue }, teamOne: shuffled(SIM.players.filter((p) => p.team === 'ORDER')).map(m), teamTwo: shuffled(SIM.players.filter((p) => p.team === 'CHAOS')).map(m) } };
+    /* Comme le vrai client : les joueurs au profil masqué n'apparaissent pas dans les équipes, seulement dans la liste des champions choisis */
+    const vis = (p) => !p.hidden;
+    return { gameData: { gameId: SIM.gameId, queue: { id: SIM.queue }, teamOne: shuffled(SIM.players.filter((p) => p.team === 'ORDER' && vis(p))).map(m), teamTwo: shuffled(SIM.players.filter((p) => p.team === 'CHAOS' && vis(p))).map(m),
+      playerChampionSelections: SIM.players.map((p) => ({ championId: p.champ, puuid: p.hidden ? '' : p.puuid, summonerInternalName: p.hidden ? '' : p.legacy, spell1Id: p.spells[0], spell2Id: p.spells[1] })) } };
   }
   /* Nom d'un joueur dans les événements du jeu, selon le format choisi */
   const evName = (p) => (SIM.nameMode === 'legacy' ? p.legacy : SIM.nameMode === 'riotid' ? `${p.gameName}#${p.tagLine}` : p.gameName);

@@ -1,6 +1,11 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.22.1';
+var APP_VERSION = '3.22.2';
 var APP_RELEASES = [
+  { v: '3.22.2', date: '2026-12-10', notes: [
+    'Correction : un joueur au profil masqué n\'avait pas d\'encart au chargement (appli et incrustation), car le client ne le met pas dans la liste des équipes. Il est maintenant retrouvé grâce à la liste des champions choisis et affiché avec « 🔒 Profil masqué » / « 🔒 Masqué ».',
+    'Sélection : nouvelle carte « 🏷️ Étiquettes des joueurs » avec le Riot ID (nom#étiquette) de chaque joueur, à copier d\'un clic. Les adversaires restent masqués par le client pendant la sélection.',
+    'Le diagnostic du chargement (diagnostic-chargement.json) indique aussi comment le client a décrit chaque joueur.',
+  ]},
   { v: '3.22.1', date: '2026-12-08', notes: [
     'Correction : au chargement, les parties classées avec le champion affichaient toujours 0 et l\'encart « Masqué » n\'apparaissait pas. L\'historique des autres joueurs est maintenant lu par tranches de 20 parties (ce que le client accepte), et un historique vide ou refusé s\'affiche « 🔒 Masqué ».',
     'Diagnostic : la réponse du client pour chaque joueur est enregistrée dans « diagnostic-chargement.json » (dossier des données, bouton dans Réglages), à envoyer en cas de souci.',
