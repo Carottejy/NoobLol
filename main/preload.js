@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('noob', {
     counters: (e, r, d) => call('stats:counters', e, r, d), matchup: (c, o, r, d) => call('stats:matchup', c, o, r, d), mainRole: (c) => call('stats:mainRole', c), clear: () => call('stats:clear'),
     exportFile: () => call('stats:export'), inspect: (f) => call('stats:inspect', f), importFile: (f) => call('stats:import', f), pendingFile: () => call('stats:pendingFile'), onOpenFile: on('stats:openFile'),
   },
+  opgg: { build: (c, r, o) => call('opgg:build', c, r, o) },
   collector: { start: () => call('collector:start'), stop: () => call('collector:stop'), status: () => call('collector:status'), on: on('collector') },
   minimap: {
     displays: () => call('minimap:displays'), source: () => call('minimap:source'), sources: () => call('minimap:sources'), open: () => call('minimap:open'), close: () => call('minimap:close'), isOpen: () => call('minimap:isOpen'),

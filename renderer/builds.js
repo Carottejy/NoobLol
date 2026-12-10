@@ -107,12 +107,7 @@ var Builds = (() => {
   /* Objets à adapter à l'équipe adverse, choisis parmi ce que les bons joueurs construisent sur ce champion */
   function situational(tl, D, cur, enemies, coreSet) {
     if (!cur) return [];
-    const rules = [];
-    const desc = (it) => String(it.description || '');
-    if (cur.ap >= 0.58) rules.push({ id: 'mr', why: `Équipe adverse surtout magique (${Math.round(cur.ap * 100)} % AP)`, test: (it) => (it.tags || []).includes('SpellBlock'), hint: 'un objet de résistance magique' });
-    if (cur.ap <= 0.42) rules.push({ id: 'armor', why: `Équipe adverse surtout physique (${Math.round((1 - cur.ap) * 100)} % AD)`, test: (it) => (it.tags || []).includes('Armor'), hint: 'un objet d\'armure' });
-    if (cur.healers.length) rules.push({ id: 'heal', why: `Soins importants en face (${cur.healers.map((id) => (D.champs[id] || {}).name || id).join(', ')})`, test: (it) => /blessures graves/i.test(desc(it)), hint: 'un objet qui applique Blessures graves (réduit les soins)' });
-    if (cur.tanks.length >= 2) rules.push({ id: 'pen', why: `${cur.tanks.length} tanks en face (${cur.tanks.map((id) => (D.champs[id] || {}).name || id).join(', ')})`, test: (it) => (it.tags || []).some((t) => t === 'ArmorPenetration' || t === 'MagicPenetration') || /PV max/i.test(desc(it)), hint: 'un objet de pénétration ou de dégâts selon les PV max' });
+    const rules = rulesFor(cur, D);
     return rules.map((rule) => {
       const m = new Map(); let n = 0;
       for (const r of tl) {
@@ -127,6 +122,43 @@ var Builds = (() => {
       const items = [...m.values()].filter((o) => o.games >= 2).sort((a, b) => b.w - a.w).slice(0, 2).map((o) => Object.assign(o, { share: n ? o.w / n : 0 }));
       return { id: rule.id, why: rule.why, hint: rule.hint, items };
     });
+  }
+  /* Même chose à partir des objets que les joueurs OP.GG construisent sur ce champion (part = popularité de l'objet) */
+  function situationalPool(pool, games, D, cur) {
+    if (!cur) return [];
+    return rulesFor(cur, D).map((rule) => {
+      const items = (pool || []).filter((o) => isLegendary(D.items[String(o.item)]) && rule.test(D.items[String(o.item)])).slice(0, 2)
+        .map((o) => ({ item: o.item, games: o.games, wins: o.wins, share: games ? Math.min(1, o.games / games) : 0 }));
+      return { id: rule.id, why: rule.why, hint: rule.hint, items };
+    });
+  }
+  function rulesFor(cur, D) {
+    const rules = [];
+    const desc = (it) => String(it.description || '');
+    if (cur.ap >= 0.58) rules.push({ id: 'mr', why: `Équipe adverse surtout magique (${Math.round(cur.ap * 100)} % AP)`, test: (it) => (it.tags || []).includes('SpellBlock'), hint: 'un objet de résistance magique' });
+    if (cur.ap <= 0.42) rules.push({ id: 'armor', why: `Équipe adverse surtout physique (${Math.round((1 - cur.ap) * 100)} % AD)`, test: (it) => (it.tags || []).includes('Armor'), hint: 'un objet d\'armure' });
+    if (cur.healers.length) rules.push({ id: 'heal', why: `Soins importants en face (${cur.healers.map((id) => (D.champs[id] || {}).name || id).join(', ')})`, test: (it) => /blessures graves/i.test(desc(it)), hint: 'un objet qui applique Blessures graves (réduit les soins)' });
+    if (cur.tanks.length >= 2) rules.push({ id: 'pen', why: `${cur.tanks.length} tanks en face (${cur.tanks.map((id) => (D.champs[id] || {}).name || id).join(', ')})`, test: (it) => (it.tags || []).some((t) => t === 'ArmorPenetration' || t === 'MagicPenetration') || /PV max/i.test(desc(it)), hint: 'un objet de pénétration ou de dégâts selon les PV max' });
+    return rules;
+  }
+
+  /* Données OP.GG déjà agrégées (main/opgg.js) → même forme que analyze() */
+  function fromOpgg(o, D, { enemies = [] } = {}) {
+    const cur = teamProfile(enemies, D);
+    const core = (o.core || []).map((x) => ({ items: x.items.filter((id) => D.items[String(id)]), games: x.games, wins: x.wins })).filter((x) => x.items.length >= 2);
+    const coreSet = new Set((core[0] || { items: [] }).items);
+    const res = {
+      src: 'opgg', games: o.games, wins: o.wins, opp: o.opp || 0, vs: !!o.vs, vsGames: o.vs ? (o.muGames || o.games) : 0, useVs: !!o.vs,
+      team: cur, adapted: !!(o.vs || cur), runes: o.runes || [], runesVs: !!o.vs, spells: o.spells || [],
+      timelineGames: o.games, earlyVs: !!o.vs, earlyGames: o.games,
+      start: (o.start || []).map((x) => ({ items: x.items.filter((id) => D.items[String(id)]), games: x.games, wins: x.wins })).filter((x) => x.items.length),
+      boots: (o.boots || []).filter((x) => D.items[String(x.item)]), core,
+      later: (o.later || []).filter((x) => D.items[String(x.item)] && !coreSet.has(x.item)),
+      skills: o.skills || null, muGames: o.muGames || 0, muWins: o.muWins || 0,
+      thinMu: !!o.thinMu, tip: o.tip || '', laneAdv: o.laneAdv || '', killAdv: o.killAdv || '', style: o.style || '', pool: o.pool || [],
+    };
+    res.situational = situationalPool((res.pool || []).filter((x) => !coreSet.has(x.item)), o.games, D, cur);
+    return res;
   }
 
   /* ---------- Rôles : attribuer un rôle à chaque champion d'une équipe ----------
@@ -415,6 +447,6 @@ var Builds = (() => {
       best: { damage: ps.slice().sort((a, b) => (b.totalDamageDealtToChampions || 0) - (a.totalDamageDealtToChampions || 0))[0], vision: ps.slice().sort((a, b) => b.visionScore - a.visionScore)[0], kda: ps.slice().sort((a, b) => b.kda - a.kda)[0] } };
   }
 
-  return { analyze, teamProfile, skillOrder, isLegendary, isBoots, MIN_VS, assignRoles, roleProbs, objectives, zoneOf, teamResolver, eventTeam, structureOwner, structureTeam, ROLES5, nextItem, postgame };
+  return { analyze, fromOpgg, teamProfile, skillOrder, isLegendary, isBoots, MIN_VS, assignRoles, roleProbs, objectives, zoneOf, teamResolver, eventTeam, structureOwner, structureTeam, ROLES5, nextItem, postgame };
 })();
 if (typeof module !== 'undefined') module.exports = Builds;

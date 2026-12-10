@@ -940,6 +940,27 @@
     return { key: pageKey(r), name: `Noob LOL ${c.name} ${ROLE_NAME[role] || ''}`.trim(), primaryStyleId: +pt, subStyleId: +st,
       selectedPerkIds: [].concat(String(pr || '').split(','), String(sr || '').split(','), String(r.shards || '').split(',')).filter(Boolean).map(Number) };
   }
+  /* Moteur de base : OP.GG d'abord (par rôle, et par match-up quand l'adversaire de voie est connu), sinon les parties du collecteur */
+  function ogRaw(c, role, opp) { return NB && NB.opgg && role ? cached(`og:${c.key}:${role}:${+opp || 0}`, () => NB.opgg.build(+c.key, role, +opp || 0)) : null; }
+  function baseA(c, role, opp, enemies, duo) {
+    if (!NB || !role || !D.items || !c) return null;
+    const ek = (enemies || []).map(Number).filter(Boolean);
+    const og = ogRaw(c, role, opp);
+    if (og === undefined) return undefined;
+    if (!R.aMemo || R.aMemo.size > 80) R.aMemo = new Map();
+    if (og && og.games) {
+      const mk = `og:${c.key}:${role}:${+opp || 0}:${ek.join(',')}`;
+      if (!R.aMemo.has(mk)) R.aMemo.set(mk, Builds.fromOpgg(og, D, { enemies: ek }));
+      return R.aMemo.get(mk);
+    }
+    const rows = cached(`builds:${c.key}:${role}`, () => NB.stats.builds(+c.key, role, 30));
+    if (rows === undefined) return undefined;
+    if (!rows || !rows.length) return null;
+    const mk = `st:${c.key}:${role}:${+opp || 0}:${duo || 0}:${ek.join(',')}:${rows.length}`;
+    if (!R.aMemo.has(mk)) R.aMemo.set(mk, Builds.analyze(rows, D, { opp: +opp || 0, enemies: ek, duo }));
+    return R.aMemo.get(mk);
+  }
+  const ADV_FR = (A, c, oc) => { const a = String(A.laneAdv || ''); if (!a) return ''; if (/^even$/i.test(a)) return 'équilibrée'; if (c && a === c.name) return 'à ton avantage'; return `à l'avantage de ${esc(oc && a === oc.name ? oc.name : a)}`; };
   function pickPanel(sd, opp) {
     const c = byKey(sd.myChamp); if (!c) return '';
     const role = sd.myRole;
@@ -949,19 +970,21 @@
     if (!NB) return h + '<p class="muted small">Les builds viennent des statistiques de l\'application PC.</p></div>';
     if (!role) return h + '<p class="muted small">Choisis ta lane ci-dessus pour voir les builds.</p></div>';
     const nsmHtml = nsmOn() ? nsmCard(c, role, (sd.enemies || []).map(byKey).filter(Boolean), oc) : '';
-    const mu = opp ? cached(`mu:${c.key}:${opp}:${role}`, () => NB.stats.matchup(+c.key, opp, role, 30)) : null;
-    if (mu && mu.games) h += `<p class="tip" style="margin-top:8px">Contre <b>${esc(oc.name)}</b> : <b class="${mu.wins / mu.games >= 0.5 ? 'pos' : 'neg'}">${pct(mu.wins, mu.games)}</b> de victoires sur ${mu.games} parties analysées.</p>`;
-    const rows = cached(`builds:${c.key}:${role}`, () => NB.stats.builds(+c.key, role, 30));
+    const A = baseA(c, role, opp, sd.enemies);
+    const mu = A && A.src === 'opgg' ? (A.muGames ? { games: A.muGames, wins: A.muWins } : null) : opp ? cached(`mu:${c.key}:${opp}:${role}`, () => NB.stats.matchup(+c.key, opp, role, 30)) : null;
+    if (mu && mu.games) h += `<p class="tip" style="margin-top:8px">Contre <b>${esc(oc.name)}</b> : <b class="${mu.wins / mu.games >= 0.5 ? 'pos' : 'neg'}">${pct(mu.wins, mu.games)}</b> de victoires sur ${nf(mu.games)} parties ${A && A.src === 'opgg' ? 'OP.GG' : 'analysées'}.${A && A.laneAdv ? ` Phase de lane ${ADV_FR(A, c, oc)}.` : ''}</p>`;
+    if (A && A.tip) h += `<details class="flat"><summary class="small">💬 Conseil OP.GG pour ce match-up (en anglais)</summary><p class="small">${esc(A.tip)}</p></details>`;
     const nsmRun = nsmOn() ? nsmRunePages(c, role, (sd.enemies || []).map(byKey).filter(Boolean), !!(NB && sd.live)) : null;
     if (nsmRun) R.selPages = nsmRun.pages;
-    if (rows === undefined) return h + '<div class="loader small">Calcul des builds…</div></div>' + (nsmRun ? '<!--SEC:runes-->' + nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
-    if ((!rows || !rows.length) && nsmHtml) return h + '</div><!--SEC:runes-->' + (nsmRun ? nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
-    if (!rows || !rows.length) return h + `<p class="muted small">Pas encore de parties analysées pour ${esc(c.name)} en ${ROLE_NAME[role]}. Les runes « recommandées » du client sont un bon choix. ${R.col && R.col.running ? 'Le collecteur tourne : reviens plus tard.' : 'Démarre le collecteur dans les Réglages.'}</p></div>`;
-    const A = Builds.analyze(rows, D, { opp, enemies: sd.enemies });
-    h += `<div class="kpis"><div><b>${pct(A.wins, A.games)}</b><span>victoires</span></div><div><b>${nf(A.games)}</b><span>parties analysées</span></div><div><b>${oc ? nf(A.vsGames) : '—'}</b><span>${oc ? 'contre ' + esc(oc.name) : 'adversaire inconnu'}</span></div></div></div>`;
+    if (A === undefined) return h + '<div class="loader small">Récupération des builds OP.GG…</div></div>' + (nsmRun ? '<!--SEC:runes-->' + nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
+    if (!A && nsmHtml) return h + '</div><!--SEC:runes-->' + (nsmRun ? nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
+    if (!A) return h + `<p class="muted small">OP.GG ne répond pas (connexion ?) et il n'y a pas encore de parties analysées pour ${esc(c.name)} en ${ROLE_NAME[role]}. Les runes « recommandées » du client sont un bon choix.</p></div>`;
+    const og = A.src === 'opgg';
+    h += `<div class="kpis"><div><b>${pct(A.wins, A.games)}</b><span>victoires</span></div><div><b>${nf(A.games)}</b><span>${og ? 'parties OP.GG' : 'parties analysées'}</span></div><div><b>${oc ? nf(og ? A.muGames : A.vsGames) : '—'}</b><span>${oc ? 'contre ' + esc(oc.name) : 'adversaire inconnu'}</span></div></div>
+      <p class="muted small" style="margin:4px 0 0">${og ? `📊 Source : OP.GG, parties classées${A.vs ? `, builds du match-up contre ${esc(oc.name)}` : A.thinMu && oc ? `, build général (trop peu de parties contre ${esc(oc.name)} pour un build dédié)` : ', toutes lanes adverses confondues'}.` : '📊 Source : parties analysées par le collecteur (OP.GG injoignable).'}</p></div>`;
 
     /* Runes */
-    const ctx = (vs, n) => (oc ? (vs ? `<span class="tag gold">contre ${esc(oc.name)} · ${n} parties</span>` : `<span class="tag">général · seulement ${A.vsGames} partie${A.vsGames > 1 ? 's' : ''} contre ${esc(oc.name)}</span>`) : '<span class="tag">général</span>');
+    const ctx = (vs, n) => (og ? `<span class="tag ${A.vs ? 'gold' : ''}">OP.GG${A.vs ? ' · contre ' + esc(oc.name) : ''}</span>` : oc ? (vs ? `<span class="tag gold">contre ${esc(oc.name)} · ${n} parties</span>` : `<span class="tag">général · seulement ${A.vsGames} partie${A.vsGames > 1 ? 's' : ''} contre ${esc(oc.name)}</span>`) : '<span class="tag">général</span>');
     if (A.adapted) h = h.replace('</div></div>', '</div></div>') + `<p class="tip adapt">🎯 Runes et objets adaptés ${oc ? `au match-up contre <b>${esc(oc.name)}</b>` : ''}${oc && A.team ? ' et ' : ''}${A.team ? 'à la composition de l\'équipe adverse' : ''}.</p>`;
     h += '<!--SEC:runes-->';
     const canApply = !!(NB && sd.live);
@@ -991,12 +1014,12 @@
     } else {
       h += '<div class="kit">';
       if (A.start && A.start[0]) h += `<div class="step"><span class="lab">1. Départ</span><div class="row">${itemsRow(A.start[0].items)}</div><span class="small">${wr(A.start[0])}</span></div>`;
-      if (A.core && A.core[0]) h += `<div class="step main"><span class="lab">2. Deux premiers objets${oc && A.earlyVs ? ' contre ' + esc(oc.name) : ''}</span><div class="row">${itIcon(A.core[0].items[0], 'ico lg')}<span class="arrow">→</span>${itIcon(A.core[0].items[1], 'ico lg')}</div><span class="small">${wr(A.core[0])}</span></div>`;
+      if (A.core && A.core[0]) h += `<div class="step main"><span class="lab">2. ${A.core[0].items.length > 2 ? 'Objets principaux' : 'Deux premiers objets'}${oc && A.earlyVs ? ' contre ' + esc(oc.name) : ''}</span><div class="row">${A.core[0].items.map((id) => `<span class="itm" data-act="item" data-val="${id}">${itIcon(id, 'ico lg')}</span>`).join('<span class="arrow">→</span>')}</div><span class="small">${wr(A.core[0])}</span></div>`;
       if (A.boots && A.boots[0]) h += `<div class="step"><span class="lab">Bottes</span><div class="row">${itemsRow([A.boots[0].item])}</div><span class="small">${wr(A.boots[0])}</span></div>`;
       if (A.later && A.later.length) h += `<div class="step"><span class="lab">3. Ensuite, selon la partie</span><div class="row">${itemsRow(A.later.slice(0, 5).map((x) => x.item))}</div><span class="small muted">classés pour cette équipe adverse</span></div>`;
       h += '</div>';
-      if (A.core && A.core.length > 1) h += `<details class="flat"><summary class="small">Autres débuts possibles</summary>${A.core.slice(1).map((x) => `<div class="row" style="margin:4px 0">${itIcon(x.items[0])}<span class="arrow">→</span>${itIcon(x.items[1])}<span class="small">${wr(x)}</span></div>`).join('')}</details>`;
-      if (A.skills) h += `<h3>Ordre des sorts</h3><div class="row"><span class="skillord">${esc(A.skills.order)}</span>${A.skills.first ? `<span class="small muted">niveaux 1-3 : ${esc(A.skills.first)}</span>` : ''}<span class="small muted">(${Math.round(A.skills.share * 100)} % des joueurs)</span></div>`;
+      if (A.core && A.core.length > 1) h += `<details class="flat"><summary class="small">Autres débuts possibles</summary>${A.core.slice(1).map((x) => `<div class="row" style="margin:4px 0">${x.items.map((id) => itIcon(id)).join('<span class="arrow">→</span>')}<span class="small">${wr(x)}</span></div>`).join('')}</details>`;
+      if (A.skills) h += `<h3>Ordre des sorts</h3><div class="row"><span class="skillord">${esc(A.skills.order)}</span>${A.skills.first ? `<span class="small muted">niveaux 1-3 : ${esc(A.skills.first)}</span>` : ''}${A.skills.share ? `<span class="small muted">(${Math.round(A.skills.share * 100)} % des joueurs)</span>` : ''}</div>`;
     }
     h += '</div>';
 
@@ -1009,7 +1032,7 @@
       if (!A.timelineGames) h += '<p class="muted small">Les objets adaptés arrivent avec les parties analysées par le collecteur 2.2.</p>';
       else if (!sit.length) h += '<p class="small">Composition équilibrée : garde le kit standard.</p>';
       else h += sit.map((x) => `<div class="sit"><div class="small"><b>${esc(x.why)}</b></div>${x.items.length ? `<div class="row">${x.items.map((o) => `<span class="itm" data-act="item" data-val="${o.item}">${itIcon(o.item, 'ico')}<span class="small">${Math.round(o.share * 100)} %</span></span>`).join('')}<span class="small muted">→ à placer en 3e ou 4e objet</span></div>` : `<div class="small muted">Pense à ${esc(x.hint)}.</div>`}</div>`).join('');
-      h += '<p class="muted small" style="margin-top:6px">% = part des joueurs qui le construisent face à des équipes qui ressemblent à celle-ci.</p></div>';
+      h += `<p class="muted small" style="margin-top:6px">${og ? '% = part des joueurs OP.GG de ce champion qui construisent cet objet.' : '% = part des joueurs qui le construisent face à des équipes qui ressemblent à celle-ci.'}</p></div>`;
     }
     h += '<!--SEC:extra-->';
     const f = needFull(c.id);
@@ -1308,11 +1331,8 @@
     const oppP = enemies.find((p) => LR.get(p.name) === role);
     const opp = oppP && D.champs[oppP.champ] ? +D.champs[oppP.champ].key : (lp && lp.opp) || 0;
     const ekeys = enemies.map((p) => (D.champs[p.champ] ? +D.champs[p.champ].key : 0)).filter(Boolean);
-    const rows = cached(`builds:${c.key}:${role}`, () => NB.stats.builds(+c.key, role, 30));
-    if (!rows) return { c, role, opp, loading: rows === undefined };
-    const mk = `${c.key}:${role}:${opp}:${ekeys.join(',')}:${rows.length}`;
-    if (R.liveMemo.k !== mk) R.liveMemo = { k: mk, A: Builds.analyze(rows, D, { opp, enemies: ekeys }) };
-    const A = R.liveMemo.A;
+    const A = baseA(c, role, opp, ekeys);
+    if (!A) return { c, role, opp, loading: A === undefined };
     const owned = meP.items.map((i) => i.id);
     return { c, role, opp, A, owned, next: Builds.nextItem(A, owned, D) };
   }
@@ -1343,7 +1363,7 @@
     }
     if (!b.role) return h + '<p class="muted small">Rôle inconnu pour cette partie.</p></div>';
     if (b.loading) return h + '<div class="loader small">Calcul…</div></div>';
-    if (!b.A || !b.A.games) return h + (adaptRow(L) || '<p class="muted small">Pas encore de parties analysées pour ce champion dans ce rôle (collecteur).</p>') + '</div>';
+    if (!b.A || !b.A.games) return h + (adaptRow(L) || '<p class="muted small">Pas de build : OP.GG ne répond pas et aucune partie analysée pour ce champion dans ce rôle.</p>') + '</div>';
     const A = b.A;
     h += nextLine() + adaptRow(L);
     h += row('Départ', A.start && A.start[0] ? A.start[0].items : []);
@@ -1912,7 +1932,7 @@
   function nsmSettings() {
     const ok = typeof NSM !== 'undefined' && NSM.version;
     return `<div class="card"><h2>🧠 Moteur de builds</h2>
-      <p class="muted small">Par défaut, les builds conseillés (sélection, chargement et en jeu) viennent des statistiques des parties analysées par le collecteur. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes restent celles du collecteur.</p>
+      <p class="muted small">Par défaut, les builds conseillés (runes, sorts, objets et ordre des compétences, à la sélection, au chargement et en jeu) viennent d'<b>OP.GG</b>, par rôle et par match-up quand l'adversaire de voie est connu, via leur service public officiel ; les objets d'adaptation en partie sont choisis parmi ceux que les joueurs OP.GG construisent sur ton champion. Si OP.GG ne répond pas, l'appli se rabat sur les parties analysées par le collecteur. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes restent celles du collecteur.</p>
       <div class="row"><button class="chip ${S.opt.nsm ? 'on' : ''}" data-act="nsmToggle" ${ok ? '' : 'disabled'}>${S.opt.nsm ? '✅ NoobStatMotor activé' : 'NoobStatMotor désactivé'}</button>${ok ? `<span class="small muted">Base du ${esc(NSM.version)} · 1 730 builds et leurs pages de runes</span>` : '<span class="small neg">Base introuvable</span>'}${NB && NB.openNsm ? '<button class="btn ghost small" data-act="openNsm">📄 Ouvrir la base de builds</button>' : ''}</div></div>`;
   }
   function loadBuild(ld) {
@@ -1924,14 +1944,9 @@
       const B = nsmBuild(c, role, enemyKeys.map(byKey).filter(Boolean), oc);
       if (!B.unknown) return { c, role, oc, K: myKit(c, role), bl: botLane(ld), nsm: B.r, nsmB: B, fromStats: false, games: 0, start: B.start, core: B.core, boots: B.boots, next: B.next, recos: [] };
     }
-    const rows = role && NB ? cached(`builds:${c.key}:${role}`, () => NB.stats.builds(+c.key, role, 30)) : null;
-    if (rows === undefined) return { c, role, oc, loading: true };
-    let A = null;
-    if (rows && rows.length) {
-      const bl0 = botLane(ld), duo = bl0 && bl0.eAdc ? +bl0.eAdc.key : 0;
-      const mk = `load:${c.key}:${role}:${oc ? oc.key : 0}:${duo}:${enemyKeys.join(',')}:${rows.length}`;
-      if (R.loadMemo && R.loadMemo.k === mk) A = R.loadMemo.A; else { A = Builds.analyze(rows, D, { opp: oc ? +oc.key : 0, enemies: enemyKeys, duo }); R.loadMemo = { k: mk, A }; }
-    }
+    const bl0 = botLane(ld), duo = bl0 && bl0.eAdc ? +bl0.eAdc.key : 0;
+    const A = role ? baseA(c, role, oc ? +oc.key : 0, enemyKeys, duo) : null;
+    if (A === undefined) return { c, role, oc, loading: true };
     const fromStats = !!(A && A.games);
     const K = myKit(c, role);
     const bl = botLane(ld);
@@ -1952,7 +1967,7 @@
     const next = [];
     recos.forEach((r) => r.items.forEach((id) => { if (!core.includes(id) && !next.includes(id)) next.push(id); }));
     (fromStats && A.later ? A.later.map((x) => x.item) : CORE[K.kind].map(okItem)).forEach((id) => { if (id && next.length < 5 && !core.includes(id) && !next.includes(id)) next.push(id); });
-    return { c, role, oc, K, bl, fromStats, games: fromStats ? A.games : 0, adapted: fromStats && A.adapted, start, core: core.slice(0, 3), boots, next: next.slice(0, 5), recos };
+    return { c, role, oc, K, bl, fromStats, src: fromStats ? A.src || 'stats' : '', games: fromStats ? A.games : 0, adapted: fromStats && A.adapted, start, core: core.slice(0, 3), boots, next: next.slice(0, 5), recos };
   }
   /* Build tourné vers TOUTE l'équipe adverse : les objets qui la contrent passent dans les principaux */
   const RECO_PRIO = { heal: 0, burst: 1, mr: 2, armor: 2, pen: 3 };
@@ -1986,13 +2001,9 @@
     if (!c || !NB || !D.items) return null;
     const roles = [role].concat(ROLES.filter((r) => r !== role)).filter(Boolean);
     for (const r of roles) {
-      const rows = cached(`builds:${c.key}:${r}`, () => NB.stats.builds(+c.key, r, 30));
-      if (rows === undefined) return { loading: true };
-      if (!rows || !rows.length) continue;
-      const mk = `sk:${c.key}:${r}:${rows.length}`;
-      R.skMemo = R.skMemo || {};
-      if (!(mk in R.skMemo)) { const A = Builds.analyze(rows, D, {}); R.skMemo[mk] = A.skills || null; }
-      const sk = R.skMemo[mk]; if (!sk) continue;
+      const A = baseA(c, r, 0, []);
+      if (A === undefined) return { loading: true };
+      const sk = A && A.skills; if (!sk) continue;
       const order = sk.order.split(' > ').filter((x) => /^[QWE]$/.test(x));
       if (order.length < 3) continue;
       const first = sk.first ? sk.first.split(' ') : null;
@@ -2310,19 +2321,24 @@
     const owned = new Set(meP.items.map((i) => +i.id));
     const ownsF = (f) => meP.items.some((i) => { const it = D.items[String(i.id)]; return it && f(it); });
     const st = (it, k) => ((it.stats || {})[k]) || 0;
+    /* Moteur de base OP.GG : les objets proposés sont pris d'abord parmi ceux que les joueurs OP.GG construisent sur ce champion */
+    const LR2 = liveRoles(L), enP = L.players.filter((p) => p.team !== meP.team), opP2 = enP.find((p) => LR2.get(p.name) === role);
+    const ogA = role ? baseA(c, role, opP2 && D.champs[opP2.champ] ? +D.champs[opP2.champ].key : 0, enP.map((p) => (D.champs[p.champ] ? +D.champs[p.champ].key : 0))) : null;
+    const ogPool = ogA && ogA.src === 'opgg' ? (ogA.pool || []).map((o) => o.item).filter((id) => Builds.isLegendary(D.items[String(id)])) : [];
+    const fromPool = (test) => ogPool.filter((id) => { const it = D.items[String(id)]; return it && test(it); });
     const recos = [];
-    const add = (id, score, text, ids) => { const items = [...new Set(ids.map(okItem).filter(Boolean))].filter((x) => !owned.has(x)).slice(0, 2); if (items.length) recos.push({ id, score, text, items }); };
+    const add = (id, score, text, ids) => { const items = [...new Set(ids.map(okItem).filter(Boolean))].filter((x) => !owned.has(x)).slice(0, 2); if (items.length) recos.push({ id, score, text: text + (ogPool.includes(items[0]) ? ' (objet courant sur OP.GG pour ce champion)' : ''), items }); };
     const pct2 = (v) => Math.round(v * 100) + ' %';
     /* 1. Se défendre contre ce qui fait mal en face (pondéré par la menace) */
     if (wAD >= 0.6 && !ownsF((it) => st(it, 'FlatArmorMod') >= 30)) {
       const crit = en.reduce((t, e) => t + e.crit, 0);
       add('armor', 0.45 + (wAD - 0.6) * 1.5 + (fed && fed.ad >= 0.6 ? 0.35 : 0),
         `Ce qui fait mal en face est physique (${pct2(wAD)} AD${fed && fed.ad >= 0.6 ? `, surtout ${fed.c.name} en ${kdaS(fed.p)}` : ''}${crit >= 0.5 ? ', avec des coups critiques' : ''}) : de l'armure`,
-        (crit >= 0.5 && K.kind === 'tank' ? [3143] : []).concat(DEF.armor[K.kind]));
+        (crit >= 0.5 && K.kind === 'tank' ? [3143] : []).concat(fromPool((it) => st(it, 'FlatArmorMod') >= 30), DEF.armor[K.kind]));
     }
     if (wAD <= 0.4 && !ownsF((it) => st(it, 'FlatSpellBlockMod') >= 30)) {
       add('mr', 0.45 + (0.4 - wAD) * 1.5 + (fed && fed.ad <= 0.4 ? 0.35 : 0),
-        `Ce qui fait mal en face est magique (${pct2(1 - wAD)} AP${fed && fed.ad <= 0.4 ? `, surtout ${fed.c.name} en ${kdaS(fed.p)}` : ''}) : de la résistance magique`, DEF.mr[K.kind]);
+        `Ce qui fait mal en face est magique (${pct2(1 - wAD)} AP${fed && fed.ad <= 0.4 ? `, surtout ${fed.c.name} en ${kdaS(fed.p)}` : ''}) : de la résistance magique`, fromPool((it) => st(it, 'FlatSpellBlockMod') >= 30).concat(DEF.mr[K.kind]));
     }
     /* 2. Un assassin adverse en avance : un objet qui sauve d'un burst */
     if (fed && fed.assassin && K.kind !== 'tank') add('burst', 0.8, `${fed.c.name} (assassin) est en avance (${kdaS(fed.p)}) : un objet qui te sauve d'un burst`, DEF.burst[K.kind]);
@@ -2330,22 +2346,27 @@
     const sustain = en.reduce((t, e) => t + e.sustain, 0);
     if (sustain >= 2 && !ownsF((it) => /blessures graves|grievous/i.test(it.description || ''))) {
       const who = en.filter((e) => e.sustain).map((e) => e.c.name).join(', ');
-      add('heal', 0.4 + sustain * 0.12, `Ils se soignent beaucoup (${who}) : un objet anti-soins`, DEF.heal[K.kind]);
+      add('heal', 0.4 + sustain * 0.12, `Ils se soignent beaucoup (${who}) : un objet anti-soins`, fromPool((it) => /blessures graves|grievous/i.test(it.description || '')).concat(DEF.heal[K.kind]));
     }
     /* 4. Leurs défenses : pénétration ou dégâts selon les PV max */
     const maxArmor = Math.max(...en.map((e) => e.armor)), maxMr = Math.max(...en.map((e) => e.mr));
     const avgArmor = en.reduce((t, e) => t + e.armor, 0) / en.length, avgMr = en.reduce((t, e) => t + e.mr, 0) / en.length;
     if (!K.ap && K.kind !== 'tank' && (maxArmor >= 80 || avgArmor >= 35) && !ownsF((it) => (it.tags || []).includes('ArmorPenetration'))) {
       const tough = en.filter((e) => e.armor >= 50).sort((a, b) => b.armor - a.armor).map((e) => `${e.c.name} +${Math.round(e.armor)}`).join(', ');
-      add('pen', 0.4 + Math.min(0.5, maxArmor / 250), `Ils achètent de l'armure${tough ? ` (${tough})` : ''} : de la pénétration d'armure`, DEF.pen[K.kind]);
+      add('pen', 0.4 + Math.min(0.5, maxArmor / 250), `Ils achètent de l'armure${tough ? ` (${tough})` : ''} : de la pénétration d'armure`, fromPool((it) => (it.tags || []).includes('ArmorPenetration')).concat(DEF.pen[K.kind]));
     }
     if (K.ap && (maxMr >= 60 || avgMr >= 28) && !ownsF((it) => (it.tags || []).includes('MagicPenetration'))) {
       const tough = en.filter((e) => e.mr >= 40).sort((a, b) => b.mr - a.mr).map((e) => `${e.c.name} +${Math.round(e.mr)}`).join(', ');
-      add('pen', 0.4 + Math.min(0.5, maxMr / 200), `Ils achètent de la résistance magique${tough ? ` (${tough})` : ''} : de la pénétration magique`, DEF.pen[K.kind]);
+      add('pen', 0.4 + Math.min(0.5, maxMr / 200), `Ils achètent de la résistance magique${tough ? ` (${tough})` : ''} : de la pénétration magique`, fromPool((it) => (it.tags || []).includes('MagicPenetration')).concat(DEF.pen[K.kind]));
     }
     const tanky = en.filter((e) => e.hp >= 800);
-    if (tanky.length >= 2 && K.kind !== 'tank') add('hp', 0.35 + tanky.length * 0.1, `${tanky.map((e) => e.c.name).join(', ')} ont beaucoup de PV : des dégâts selon les PV max`, ADAPT_HP[K.kind] || []);
+    if (tanky.length >= 2 && K.kind !== 'tank') add('hp', 0.35 + tanky.length * 0.1, `${tanky.map((e) => e.c.name).join(', ')} ont beaucoup de PV : des dégâts selon les PV max`, fromPool((it) => /PV max/i.test(it.description || '')).concat(ADAPT_HP[K.kind] || []));
     recos.sort((a, b) => b.score - a.score);
+    /* Sinon : le prochain objet du build OP.GG (match-up et composition adverse) */
+    if (ogA && ogA.src === 'opgg') {
+      const n2 = Builds.nextItem(ogA, [...owned], D);
+      if (n2 && n2.item && !recos.some((r) => r.items.includes(+n2.item))) recos.push({ id: 'og-next', score: 0.3, text: `Prochain objet du build OP.GG${ogA.vs && opP2 && D.champs[opP2.champ] ? ` contre ${D.champs[opP2.champ].name}` : ''}`, items: [+n2.item] });
+    }
     return { recos: recos.slice(0, 3), fed, wAD, threats: byThreat.slice(0, 3), K };
   }
   const adaptHtml = (ad, compact) => {
@@ -2888,7 +2909,7 @@
       case 'nsmPickB': { S.nsmPick = S.nsmPick || {}; S.nsmPick[`${el.dataset.champ}:${el.dataset.role}`] = { cat: el.dataset.cat, n: +v }; save(); R.ovKey = ''; toast('🧠 Build suivi en jeu'); render(true); break; }
       case 'openNsm': NB.openNsm().then((r) => { if (r) toast('Fichier introuvable'); }).catch(() => {}); break;
       case 'copyId': try { navigator.clipboard.writeText(v).then(() => toast('📋 ' + v + ' copié')); } catch (e) { /* presse-papiers indisponible */ } break;
-      case 'nsmToggle': S.opt.nsm = !S.opt.nsm; save(); R.loadMemo = null; R.ovKey = ''; toast(S.opt.nsm ? '🧠 NoobStatMotor activé : les builds sont calculés par règles' : 'Builds d\'après les statistiques du collecteur'); render(true); break;
+      case 'nsmToggle': S.opt.nsm = !S.opt.nsm; save(); R.loadMemo = null; R.ovKey = ''; toast(S.opt.nsm ? '🧠 NoobStatMotor activé : les builds sont calculés par règles' : 'Builds d\'après les statistiques OP.GG'); render(true); break;
       case 'pvReset': NB.progov.reset().then(() => toast('Encart « Ma progression » replacé')).catch(() => {}); break;
       case 'ovReset': NB.overlay.reset().then(() => toast('Encart replacé en bas de l\'écran du jeu')).catch(() => {}); break;
       case 'applyMyRunes': {

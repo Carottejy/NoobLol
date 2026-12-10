@@ -16,6 +16,8 @@ const { DamageTypes } = require('./damage');
 const statsFile = require('./statsfile');
 const { clientMatchApi, withFallback } = require('./lcumatch');
 const { playerTags } = require('./tags');
+const { OpGg } = require('./opgg');
+let opgg = null;
 const { seedPath, applySeed } = require('./seed');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -360,6 +362,11 @@ function handlers() {
   h('postgame:get', () => post.data);
   h('postgame:load', (matchId, puuid) => post.load(matchId, puuid || (lcu.state.summoner ? lcu.state.summoner.puuid : '')));
 
+  /* Moteur de base : builds OP.GG (serveur public officiel), repli sur les parties du collecteur si injoignable */
+  h('opgg:build', (champ, role, opp) => {
+    if (!opgg) opgg = new OpGg({ dir: app.getPath('userData'), version: app.getVersion(), log: (...a) => console.log('[opgg]', ...a) });
+    return opgg.build(+champ, role, +opp || 0);
+  });
   h('stats:counts', () => db.counts());
   h('stats:champ', (champ, role, days) => db.champ(champ, role, days));
   h('stats:roleDist', (champs) => db.roleDist(champs));
