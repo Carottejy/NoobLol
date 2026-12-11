@@ -1,11 +1,15 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.24.0';
+var APP_VERSION = '3.25.0';
 var APP_RELEASES = [
+  { v: '3.25.0', date: '2026-12-11', notes: [
+    'Sélection : les étiquettes des joueurs (OTP, Débutant avec…, séries, Laner passif…) s\'affichent en petit directement sous le nom de chaque joueur, à la place de la carte séparée. Clic sur un pseudo de ton équipe : son Riot ID est copié.',
+    'La clé API Riot et le collecteur de statistiques sont supprimés : plus de réglage, de bandeau ni d\'annonce vocale sur la clé. Une clé enregistrée par une ancienne version est effacée. Ton compte, ton historique et les stats de fin de partie sont lus dans le client League of Legends ; les builds viennent d\'OP.GG.',
+  ]},
   { v: '3.24.0', date: '2026-12-11', notes: [
     'Nouveau moteur de stats de base : les builds viennent désormais d\'OP.GG (service public officiel d\'OP.GG), par rôle, et par match-up dès que l\'adversaire de voie est connu : pages de runes, sorts d\'invocateur, objets de départ, objets principaux, bottes, objets suivants et ordre des compétences.',
     'Contre ton adversaire de voie : taux de victoire du match-up sur OP.GG, avantage en phase de lane et conseil OP.GG (en anglais). Si le match-up est trop rare (moins de 30 parties), l\'appli garde le build général du champion.',
     'En partie, les achats adaptés (armure, résistance magique, anti-soins, pénétration, dégâts selon les PV max) sont choisis d\'abord parmi les objets que les joueurs OP.GG construisent sur ton champion, puis le prochain objet du build OP.GG.',
-    'Si OP.GG ne répond pas, l\'appli reprend automatiquement les statistiques du collecteur. Les réponses sont gardées 6 h pour aller vite. NoobStatMotor reste disponible dans les Réglages.',
+    'Si OP.GG ne répond pas, l\'appli reprend automatiquement les statistiques fournies avec elle. Les réponses sont gardées 6 h pour aller vite. NoobStatMotor reste disponible dans les Réglages.',
   ]},
   { v: '3.23.0', date: '2026-12-10', notes: [
     'Étiquettes de joueurs (façon Porofessor), calculées sur l\'historique public de chaque joueur : OTP ou Main d\'un champion, Débutant / Très bon / En difficulté avec le champion qu\'il joue, séries de victoires ou de défaites, Joueur agressif ou Laner passif, Meurt souvent / rarement, Gros farmer, Bonne ou peu de vision, Retour de pause, Smurf possible, Gagne beaucoup, Saison difficile, Très actif en classée. Survole une étiquette pour le détail.',

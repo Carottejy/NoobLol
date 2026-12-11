@@ -7,14 +7,12 @@ const { LcuWatcher } = require('./lcu');
 const { LiveWatcher } = require('./live');
 const { RiotApi, PLATFORMS } = require('./riotapi');
 const { StatsDb } = require('./db');
-const { Collector } = require('./collector');
 const { PostGame } = require('./postgame');
-const { KeyWatch } = require('./keyrenew');
 const { History } = require('./history');
 const { SimServer } = require('./simulator');
 const { DamageTypes } = require('./damage');
 const statsFile = require('./statsfile');
-const { clientMatchApi, withFallback } = require('./lcumatch');
+const { clientMatchApi } = require('./lcumatch');
 const { playerTags } = require('./tags');
 const { OpGg } = require('./opgg');
 let opgg = null;
@@ -221,23 +219,18 @@ function handlers() {
     const out = cfg.set(patch);
     if (mini && patch && patch.minimap) miniConfig().then((c) => mini && mini.webContents.send('minimap:config', c));
     if (patch && patch.minimap && 'alwaysOnTop' in patch.minimap && mini) mini.setAlwaysOnTop(!!patch.minimap.alwaysOnTop);
-    if (patch && patch.platform && patch.platform !== before && collector.running) { collector.stop(); }
     if (patch && patch.overlay && 'enabled' in patch.overlay) setOverlay(overlayData);
     if (patch && patch.overlay && ('loading' in patch.overlay || 'enabled' in patch.overlay || 'layout' in patch.overlay)) setLoadOverlay(loadovData);
     return out;
   });
-  h('config:setKey', async (key) => { cfg.setApiKey(key); if (!key) { keys.set('missing'); return { valid: false }; } await api.status(); return { valid: true }; });
-  h('key:status', () => keys.info());
-  h('key:renew', () => { keys.openRenew({ BrowserWindow, shell, parent: win }); return true; });
-  h('config:testKey', async () => { await api.status(); return { valid: true }; });
   h('lcu:state', () => lcu.state);
   h('lcu:applyRunes', (page) => lcu.applyRunes(page));
   h('lcu:applySpells', (spells) => lcu.applySpells(spells));
   h('live:state', () => live.last);
 
-  /* Sans clé Riot : mon profil lu dans le client LoL (compte connecté, rangs, maîtrises, historique) */
+  /* Mon profil lu dans le client LoL (compte connecté, rangs, maîtrises, historique) */
   async function clientProfile() {
-    if (!lcu.creds || !lcu.state.summoner) throw new Error('Sans clé Riot, lance le client League of Legends pour voir ton profil et ton historique (ou ajoute une clé dans les Réglages).');
+    if (!lcu.creds || !lcu.state.summoner) throw new Error('Lance le client League of Legends pour voir ton profil et ton historique.');
     const sm = lcu.state.summoner;
     const [rk, mast] = await Promise.all([lcu.get('/lol-ranked/v1/current-ranked-stats').catch(() => null), lcu.get('/lol-champion-mastery/v1/local-player/champion-mastery').catch(() => null)]);
     const leagues = ((rk && rk.queues) || []).filter((q) => q.tier && q.tier !== 'NONE' && q.tier !== '').map((q) => ({ queueType: q.queueType, tier: q.tier, rank: q.division && q.division !== 'NA' ? q.division : 'I', leaguePoints: q.leaguePoints || 0, wins: q.wins || 0, losses: q.losses || 0 }));
@@ -253,39 +246,12 @@ function handlers() {
     }
     return { account: { puuid: sm.puuid, gameName: sm.gameName, tagLine: sm.tagLine }, summoner: { puuid: sm.puuid, summonerLevel: sm.level, profileIconId: sm.icon }, leagues, mastery, matches, source: 'client' };
   }
-  const keyDead = (e) => e && (e.status === 401 || e.status === 403) && lcu.creds && lcu.state.summoner;
-  h('riot:profile', async (riotId) => {
-    if (!cfg.getApiKey()) return clientProfile();
-    try { return await apiProfile(riotId); } catch (e) { if (keyDead(e)) return clientProfile(); throw e; }
+  h('riot:profile', () => clientProfile());
+  /* Mes 40 dernières parties (progression, choix des champions), lues dans le client */
+  h('riot:history', async () => {
+    if (!lcu.creds || !lcu.state.summoner) throw new Error('Lance le client League of Legends pour lire ton historique.');
+    return { puuid: lcu.state.summoner.puuid, games: await hist.get(lcu.state.summoner.puuid, 40), source: 'client' };
   });
-  async function apiProfile(riotId) {
-    const id = riotId && riotId.gameName ? riotId : cfg.data.riotId;
-    if (!id || !id.gameName || !id.tagLine) throw new Error('Indique ton Riot ID (ex. Carotte#EUW) dans les Réglages, ou lance le client du jeu.');
-    const acc = await api.account(id.gameName, id.tagLine);
-    const [summ, leagues, mastery, ids] = await Promise.all([api.summoner(acc.puuid), api.leagues(acc.puuid), api.masteries(acc.puuid, 15), api.matchIds(acc.puuid, { queue: 0, count: 10 }, 5)]);
-    const matches = [];
-    for (const mid of ids) {
-      try {
-        const m = await api.match(mid, 5);
-        const p = m.info.participants.find((x) => x.puuid === acc.puuid);
-        if (p) matches.push({ id: mid, queue: m.info.queueId, created: m.info.gameCreation, duration: m.info.gameDuration, champ: p.championId, champName: p.championName, role: p.teamPosition, win: p.win, k: p.kills, d: p.deaths, a: p.assists, cs: (p.totalMinionsKilled || 0) + (p.neutralMinionsKilled || 0), items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6], vision: p.visionScore, remake: !!p.gameEndedInEarlySurrender });
-      } catch (e) { /* partie illisible : on passe */ }
-    }
-    return { account: acc, summoner: summ, leagues, mastery, matches };
-  }
-  /* Mes 20 dernières parties sur la Faille (progression, choix des champions) */
-  h('riot:history', async (riotId) => {
-    const id = riotId && riotId.gameName ? riotId : cfg.data.riotId;
-    if (!cfg.getApiKey()) {
-      if (!lcu.creds || !lcu.state.summoner) throw new Error('Sans clé Riot, lance le client League of Legends pour lire ton historique (ou ajoute une clé dans les Réglages).');
-      return { puuid: lcu.state.summoner.puuid, games: await hist.get(lcu.state.summoner.puuid, 40), source: 'client' };
-    }
-    if (!id || !id.gameName || !id.tagLine) throw new Error('Indique ton Riot ID dans les Réglages, ou lance le client du jeu.');
-    let acc;
-    try { acc = await api.account(id.gameName, id.tagLine); } catch (e) { if (keyDead(e)) return { puuid: lcu.state.summoner.puuid, games: await hist.get(lcu.state.summoner.puuid, 40), source: 'client' }; throw e; }
-    return { puuid: acc.puuid, games: await hist.get(acc.puuid, 40) };
-  });
-  h('riot:masteries', async (puuid) => api.masteries(puuid, 30));
 
   /* Rangs et niveaux : d'abord le client LoL (sans clé), sinon l'API Riot */
   h('players:info', async (puuids) => {
@@ -398,10 +364,6 @@ function handlers() {
     db.flush();
     return Object.assign(res, { counts: db.counts() });
   });
-  h('stats:clear', () => { collector.stop(); db.clearStats(); return db.counts(); });
-  h('collector:start', () => { collector.start(); return collector.status(); });
-  h('collector:stop', () => { colWasRunning = false; collector.stop(); return collector.status(); });
-  h('collector:status', () => collector.status());
 
   h('minimap:displays', () => displays());
   h('minimap:sources', () => screenSources(true));
@@ -467,7 +429,9 @@ function autoUpdate() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   cfg = new Config(app.getPath('userData'), safeStorage);
-  api = new RiotApi({ getKey: () => cfg.getApiKey(), getPlatform: () => cfg.data.platform });
+  /* La clé API Riot n'est plus utilisée : on efface celle qui aurait été enregistrée par une ancienne version */
+  if (cfg.getApiKey()) cfg.setApiKey('');
+  api = new RiotApi({ getKey: () => '', getPlatform: () => cfg.data.platform });
   const dbFile = path.join(app.getPath('userData'), 'stats.sqlite');
   db = await StatsDb.open(dbFile);
   /* Nouvelle version : remplace la base locale par les statistiques fournies si elles sont plus complètes */
@@ -479,17 +443,8 @@ app.whenReady().then(async () => {
     } catch (e) { console.error('statistiques fournies', e); }
     cfg.data.seedChecked = app.getVersion(); cfg.save();
   }
-  collector = new Collector({ api, db, getConfig: () => cfg.data });
-  collector.on('status', (s) => { if (s.running) colWasRunning = true; send('collector', s); });
-  keys = new KeyWatch({ cfg, api });
-  keys.on('change', (k) => send('keystatus', k));
-  keys.on('renewed', (k) => {
-    send('keyrenewed', k);
-    /* Le collecteur s'était arrêté à cause de la clé expirée : on le relance */
-    if (!collector.running && (colWasRunning || cfg.data.collector.autoStart)) collector.start();
-  });
-  /* Historique et fin de partie : clé Riot si elle marche, sinon l'historique du client LoL (aucune clé nécessaire) */
-  matchApi = withFallback(api, clientMatchApi(lcu, () => cfg.data.platform), () => !!cfg.getApiKey());
+  /* Historique et fin de partie : lus dans le client LoL */
+  matchApi = clientMatchApi(lcu, () => cfg.data.platform);
   hist = new History({ api: matchApi, dir: app.getPath('userData') });
   dmgTypes = new DamageTypes({ dir: app.getPath('userData'), lcu });
   post = new PostGame({ api: matchApi, getPlatform: () => cfg.data.platform, dir: app.getPath('userData') });
@@ -502,7 +457,7 @@ app.whenReady().then(async () => {
       postFor = s.game.gameId;
       /* Partie simulée : Riot n'a pas de statistiques complètes, on garde l'état final de la partie */
       if (sim) post.start({ gameId: 0, live: lastLive, puuid: s.summoner ? s.summoner.puuid : '', hasKey: true, reason: 'Partie simulée : pas de statistiques complètes chez Riot.' });
-      else post.start({ gameId: s.game.gameId, live: lastLive, puuid: s.summoner ? s.summoner.puuid : '', hasKey: !!cfg.getApiKey() || !!lcu.creds });
+      else post.start({ gameId: s.game.gameId, live: lastLive, puuid: s.summoner ? s.summoner.puuid : '', hasKey: !!lcu.creds });
     }
   });
   live.on('data', (d) => {
@@ -526,8 +481,6 @@ app.whenReady().then(async () => {
   createWindow();
   if (process.argv.includes('--simulateur')) win.webContents.once('did-finish-load', () => openSimulator().catch((e) => console.error('simulateur', e)));
   lcu.start(); live.start();
-  if (cfg.data.collector.autoStart && cfg.getApiKey()) collector.start();
-  keys.startTimer();
   autoUpdate();
 });
 /* Double-clic sur un fichier « .nooblolstats » : Noob LOL s'ouvre et propose l'import */
@@ -537,4 +490,4 @@ app.on('second-instance', (e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
   const f = statsArg(argv); if (f) send('stats:openFile', f);
 });
-app.on('window-all-closed', () => { lcu.stop(); live.stop(); if (collector) collector.stop(); if (db) db.close(); app.quit(); });
+app.on('window-all-closed', () => { lcu.stop(); live.stop(); if (db) db.close(); app.quit(); });

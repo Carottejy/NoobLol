@@ -7,7 +7,6 @@ const path = require('path');
 const https = require('https');
 const { execSync } = require('child_process');
 const { StatsDb, parseTimeline } = require('../main/db');
-const { Collector } = require('../main/collector');
 const { RiotApi, RateLimiter } = require('../main/riotapi');
 const { parseLockfile, parseCommandLine, simplifySession, LcuWatcher } = require('../main/lcu');
 const { simplify } = require('../main/live');
@@ -82,24 +81,6 @@ test('API Riot : clé, 429 et erreurs', async () => {
   await assert.rejects(api.summoner('X'), /expirent/);
   const none = new RiotApi({ getKey: () => '', getPlatform: () => 'euw1', fetchImpl: fakeFetch });
   await assert.rejects(none.status(), /Ajoute ta clé/);
-});
-
-test('collecteur : joueurs de référence → parties → statistiques', async () => {
-  const db = await StatsDb.open(null);
-  const calls = [];
-  const api = {
-    platform: 'euw1', calls: 0,
-    apexLeague: async (tier) => { calls.push('league:' + tier); return { entries: tier === 'CHALLENGER' ? [{ puuid: 'A' }, { puuid: 'B' }] : [] }; },
-    matchIds: async (puuid) => { calls.push('ids:' + puuid); return puuid === 'A' ? ['M1', 'M2'] : ['M2', 'M3']; },
-    match: async (id) => { calls.push('match:' + id); return fakeMatch(id, [1, 2, 3, 4, 5], [6, 7, 8, 9, 10], id !== 'M2'); },
-  };
-  const col = new Collector({ api, db, getConfig: () => ({ collector: { tiers: ['CHALLENGER', 'MASTER'], days: 14 } }) });
-  col.running = true;
-  for (let i = 0; i < 8; i++) await col.step();
-  const c = db.counts();
-  assert.strictEqual(c.seeds, 2); assert.strictEqual(c.matches, 3); assert.strictEqual(c.picks, 30);
-  assert.ok(calls.includes('ids:A') && calls.includes('ids:B'));
-  assert.strictEqual(calls.filter((x) => x === 'match:M2').length, 1, 'une partie n\'est analysée qu\'une fois');
 });
 
 test('client LoL : lockfile, ligne de commande, sélection', () => {
@@ -205,19 +186,6 @@ test('base de stats : mise à niveau d\'une ancienne base (sans colonnes de chro
   const db = await StatsDb.open(file);
   const r = db.builds(1, 'top');
   assert.strictEqual(r.length, 1); assert.strictEqual(r[0].seq, null);
-});
-
-test('collecteur : récupère la chronologie des parties gardées seulement', async () => {
-  const db = await StatsDb.open(null);
-  const tlCalls = [];
-  const api = { platform: 'euw1', calls: 0, apexLeague: async () => ({ entries: [{ puuid: 'A' }] }), matchIds: async () => ['M1', 'M2'],
-    match: async (id) => fakeMatch(id, [1, 2, 3, 4, 5], [6, 7, 8, 9, 10], true, id === 'M2' ? { duration: 300 } : {}),
-    timeline: async (id) => { tlCalls.push(id); return { info: { frames: [{ events: [{ type: 'ITEM_PURCHASED', participantId: 1, timestamp: 10, itemId: 1055 }] }] } }; } };
-  const col = new Collector({ api, db, getConfig: () => ({ collector: { tiers: ['CHALLENGER'], days: 14, timeline: true } }) });
-  col.running = true;
-  for (let i = 0; i < 4; i++) await col.step();
-  assert.deepStrictEqual(tlCalls, ['M1']);
-  assert.strictEqual(db.builds(1, 'top')[0].seq, '1055');
 });
 
 test('recommandations : runes et 2 premiers objets contre l\'adversaire, objets selon l\'équipe', () => {
@@ -338,39 +306,6 @@ test('en jeu : prochain objet du kit conseillé', () => {
   assert.strictEqual(Builds.nextItem(A, [], D).item, 6672);
   assert.strictEqual(Builds.nextItem(A, [6672], D).item, 3031);
   assert.strictEqual(Builds.nextItem(A, [6672, 3031, 3111], D), null, 'déjà des bottes, objet suivant inconnu');
-});
-
-test('clé Riot : détection de l\'expiration et renouvellement assisté', async () => {
-  const { KeyWatch } = require('../main/keyrenew');
-  const { EventEmitter } = require('events');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nlk-'));
-  const cfg = new Config(dir, null);
-  cfg.setApiKey('RGAPI-00000000-0000-0000-0000-000000000000');
-  const OLD = 'RGAPI-00000000-0000-0000-0000-000000000000', NEW = 'RGAPI-12345678-abcd-ef01-2345-6789abcdef01', OTHER = 'RGAPI-ffffffff-ffff-ffff-ffff-ffffffffffff';
-  const api = { checkKey: async (k) => k === NEW };
-  const kw = new KeyWatch({ cfg, api });
-  const states = []; kw.on('change', (i) => states.push(i.state));
-  api.onAuth(false, 403);
-  assert.strictEqual(kw.state, 'expired');
-  await kw.check(); assert.strictEqual(kw.state, 'expired');
-  /* Fausse fenêtre du portail : d'abord l'ancienne clé (expirée), puis une clé invalide, puis la nouvelle */
-  let page = [OLD];
-  class FakeWin extends EventEmitter {
-    constructor() { super(); this.destroyed = false; this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, getURL: () => 'https://developer.riotgames.com/', executeJavaScript: async () => page }); }
-    loadURL() {} isDestroyed() { return this.destroyed; } focus() {} close() { this.destroyed = true; this.emit('closed'); }
-  }
-  let w;
-  const renewed = new Promise((r) => kw.on('renewed', r));
-  kw.openRenew({ BrowserWindow: function () { w = new FakeWin(); return w; }, shell: { openExternal() {} }, parent: null });
-  assert.strictEqual(kw.info().renewing, true);
-  w.webContents.emit('did-finish-load');
-  page = [OTHER, NEW];
-  const info = await renewed;
-  assert.strictEqual(cfg.getApiKey(), NEW); assert.strictEqual(info.state, 'ok'); assert.strictEqual(w.destroyed, true);
-  assert.ok(cfg.data.keySavedAt > 0);
-  /* toujours valide après 25 h → clé permanente */
-  cfg.data.keySavedAt = Date.now() - 26 * 3600000; kw.state = 'unknown'; kw.set('ok');
-  assert.strictEqual(cfg.data.keyPermanent, true);
 });
 
 test('en jeu : équipe retrouvée même quand l\'événement utilise l\'ancien nom d\'invocateur', () => {

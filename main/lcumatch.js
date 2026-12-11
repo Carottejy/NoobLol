@@ -119,7 +119,7 @@ function timelineToV5(tl, match) {
 function clientMatchApi(lcu, getPlatform) {
   const gameIdOf = (matchId) => String(matchId).split('_').pop();
   const notFound = () => Object.assign(new Error('Partie introuvable dans l\'historique du client.'), { status: 404 });
-  const need = () => { if (!lcu.creds) throw Object.assign(new Error('Lance le client League of Legends (ou ajoute une clé Riot dans les Réglages).'), { status: 503 }); };
+  const need = () => { if (!lcu.creds) throw Object.assign(new Error('Lance le client League of Legends.'), { status: 503 }); };
   const api = {
     source: 'client',
     async matchIds(puuid, opts = {}) {

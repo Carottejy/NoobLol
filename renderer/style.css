@@ -861,3 +861,8 @@ body[data-mode=select] .topbar { max-width: none; }
 .ptag.pos { border-color: rgba(95, 209, 138, .55); color: #8fe3ad; }
 .ptag.neg { border-color: rgba(232, 96, 106, .55); color: #f0959b; }
 .ptag.neu { color: var(--muted); }
+
+.ptags.sm { gap: 2px; margin: 2px 0 1px; }
+.ptags.sm .ptag { font-size: .62rem; padding: 0 5px; line-height: 1.45; }
+.vs-cell.enemy .ptags.sm { justify-content: flex-end; }
+.vs-rank .ridb { font-size: inherit; max-width: 9em; }

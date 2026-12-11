@@ -110,17 +110,7 @@
       <div class="modes">${MODES.map(([id, ic, lb]) => `<button class="mode ${S.mode === id ? 'on' : ''}" data-act="mode" data-val="${id}">${ic} <span>${lb}</span>${badge(id)}</button>`).join('')}</div>
       <div class="status">${statusPill()}</div></div>
       ${S.mode === 'prep' ? `<nav class="subtabs">${PREP_TABS.map(([id, ic, lb]) => `<button class="${S.tab === id ? 'on' : ''}" data-act="tab" data-val="${id}">${ic} ${lb}</button>`).join('')}</nav>` : ''}
-      ${keyBanner()}
       ${R.update ? `<div class="updbar"><span>🔄 La version ${esc(R.update.version)} est prête.</span><button data-act="installUpdate">Redémarrer et mettre à jour</button></div>` : ''}`;
-  }
-  /* Clé Riot : expirée, bientôt expirée, renouvellement en cours */
-  const keySoon = () => R.key.state === 'ok' && !R.key.permanent && R.key.savedAt && Date.now() > R.key.savedAt + 23 * 3600000;
-  function keyBanner() {
-    if (!NB || (S.mode === 'game' && R.live)) return '';
-    if (R.key.renewing) return '<div class="keybar info"><span>🔑 Fenêtre Riot ouverte : connecte-toi, coche « Je ne suis pas un robot » puis clique « Regenerate API Key ». Noob LOL récupère la clé tout seul.</span></div>';
-    if (R.key.state === 'expired') return '<div class="keybar"><span>🔑 Ta clé Riot a expiré : Mon compte, le collecteur et les statistiques de fin de partie sont en pause.</span><button data-act="renewKey">🔄 Renouveler ma clé</button></div>';
-    if (keySoon()) return '<div class="keybar warn"><span>🔑 Ta clé de développement Riot expire bientôt (24 h après sa création).</span><button data-act="renewKey">🔄 Renouveler maintenant</button></div>';
-    return '';
   }
   function render(keepScroll) {
     const y = window.scrollY;
@@ -194,7 +184,7 @@
     h += `</div><div>`;
     if (nd) h += nd;
     else {
-      if (NB && R.cfg && (R.cfg.hasApiKey || R.lcu.connected)) { if (!R.profile && !R.profileErr) loadProfile(); loadHistory(); }
+      if (NB && R.cfg && R.lcu.connected) { if (!R.profile && !R.profileErr) loadProfile(); loadHistory(); }
       h += patchCard();
       h += `<div class="card"><h2>⭐ Mes champions</h2>${favs.length ? `<div class="grid-ic">${favs.map((c) => tile(c)).join('')}</div>` : '<p class="muted">Ajoute tes champions préférés avec l\'étoile sur leur fiche : ils apparaîtront ici.</p>'}</div>`;
       const ids = GUIDE.beginners[S.role] || [];
@@ -212,8 +202,6 @@
     const c = R.cfg || {};
     const steps = [
       [R.lcu.connected, 'Lance le client League of Legends : Noob LOL le détecte tout seul.'],
-      [c.hasApiKey, 'Facultatif : ajoute ta clé Riot (gratuite) dans Réglages pour le collecteur de statistiques. Sans clé, ton compte, ton historique et tes stats de fin de partie sont lus dans le client LoL.'],
-      [R.col && R.col.picks > 0, 'Démarre le collecteur de statistiques dans Réglages (runes, objets, match-ups).'],
     ];
     if (steps.every((s) => s[0])) return '';
     return `<div class="card gold"><h2>🚀 Pour bien démarrer</h2><ul class="checks">${steps.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✅' : '⬜'} ${esc(t)}</li>`).join('')}</ul>
@@ -467,7 +455,7 @@
     return h;
   }
 
-  /* Statistiques calculées par le collecteur : runes, sorts, objets, match-ups */
+  /* Statistiques fournies avec l'appli : runes, sorts, objets, match-ups */
   function champStats(key, role) { return NB ? cached(`champ:${key}:${role}`, () => NB.stats.champ(+key, role || '', 30)) : null; }
   function runePage(r) {
     const [pri, sub] = String(r.runes || '').split('|');
@@ -507,11 +495,11 @@
     const st = champStats(c.key, role);
     let h = `<div class="card"><h2>📈 Statistiques Noob LOL</h2>`;
     if (st === undefined) return h + '<div class="loader small">Calcul…</div></div>';
-    if (!st || !st.roles || !st.roles.length) return h + `<p class="muted">Aucune partie analysée pour ${esc(c.name)} pour l'instant. Lance le collecteur dans les Réglages : il analyse des parties classées de joueurs Maître et plus.</p></div>`;
+    if (!st || !st.roles || !st.roles.length) return h + `<p class="muted">Pas de statistiques pour ${esc(c.name)} dans la base fournie avec l'appli.</p></div>`;
     h += `<div class="chips">${st.roles.map((r) => `<button class="chip ${st.role === r.role ? 'on' : ''}" data-act="champRole" data-id="${esc(c.id)}" data-val="${r.role}">${ROLE_IC[r.role]} ${ROLE_NAME[r.role]} <span class="muted">${nf(r.games)}</span></button>`).join('')}</div>`;
     h += buildBlock(st);
     h += matchupLists(st);
-    return h + `<p class="muted small" style="margin-top:8px">Calculé sur les parties classées solo/duo des 30 derniers jours collectées par ton PC.</p></div>`;
+    return h + `<p class="muted small" style="margin-top:8px">Calculé sur les parties classées solo/duo de joueurs Maître et plus fournies avec l'appli.</p></div>`;
   }
 
   /* =====================================================================
@@ -632,13 +620,13 @@
 
   /* ---------- Méta (tier list maison) ---------- */
   function viewMeta() {
-    let h = `<h1>Méta</h1><p class="muted">Les champions qui gagnent le plus, d'après les parties analysées par ton collecteur (classées solo/duo, joueurs Maître et plus, 30 derniers jours).</p>
+    let h = `<h1>Méta</h1><p class="muted">Les champions qui gagnent le plus, d'après les parties fournies avec l'appli (classées solo/duo, joueurs Maître et plus).</p>
       <div class="chips" style="margin:8px 0 12px">${ROLES.map((r) => `<button class="chip ${S.metaRole === r ? 'on' : ''}" data-act="metaRole" data-val="${r}">${ROLE_IC[r]} ${ROLE_NAME[r]}</button>`).join('')}</div>`;
     if (!NB) return h + desktopOnly('La méta');
     const nd = needData(); if (nd) return h + nd;
     const list = cached('tier:' + S.metaRole, () => NB.stats.tier(S.metaRole, 30, 20));
     if (list === undefined) return h + '<div class="loader">Calcul…</div>';
-    if (!list || !list.length) return h + `<div class="card"><p>Pas encore assez de parties (il faut au moins 20 parties par champion).</p><button class="btn small" data-act="mode" data-val="settings">Démarrer le collecteur</button></div>`;
+    if (!list || !list.length) return h + `<div class="card"><p>Pas assez de parties dans la base fournie (il faut au moins 20 parties par champion).</p></div>`;
     h += `<div class="card"><table class="tbl"><thead><tr><th>#</th><th>Champion</th><th>Victoires</th><th>Choisi</th><th>Parties</th></tr></thead><tbody>
       ${list.slice(0, 60).map((r, i) => { const c = byKey(r.champ); return c ? `<tr data-act="champ" data-val="${esc(c.id)}"><td class="muted">${i + 1}</td><td><span class="row nw">${cIcon(c, 'ico sm')} ${esc(c.name)}</span></td><td class="${r.wins / r.games >= 0.5 ? 'pos' : 'neg'}">${pct(r.wins, r.games)}</td><td>${(100 * r.pickRate).toFixed(1).replace('.', ',')} %</td><td class="muted">${nf(r.games)}</td></tr>` : ''; }).join('')}
       </tbody></table><p class="muted small">Classement par taux de victoire « lissé » : un champion avec peu de parties est ramené vers 50 %.</p></div>`;
@@ -821,17 +809,6 @@
     return sd.enemies.find((k) => sd.enemyRoles[k] === sd.myRole) || 0;
   }
   /* Face-à-face par rôle : top / jungle / mid / support / adc */
-  /* Riot ID (nom de jeu + étiquette #) de chaque joueur pendant la sélection ; clic = copier */
-  function riotIdsCard(sd) {
-    if (!sd.live || !sd.cs) return '';
-    const line = (p, mine) => {
-      const c = byKey(p.champ), id = p.name ? `${p.name}${p.tag ? '#' + p.tag : ''}` : '';
-      return `<div class="rid ${p.isMe ? 'me' : ''}"><div class="row nw" style="gap:5px;margin:0">${cIcon(c, 'ico xs')}<span class="small muted rr">${p.role ? ROLE_IC[p.role] : ''}</span>${id ? `<button class="ridb" data-act="copyId" data-val="${esc(id)}" title="Copier le Riot ID"><b>${esc(p.name)}</b><span class="muted">${p.tag ? '#' + esc(p.tag) : ''}</span></button>` : `<span class="small muted">${mine ? 'Joueur' : 'Adversaire'}</span>`}</div><div class="ptags">${p.puuid || mine ? tagChips(p) : '<span class="ptag neu">🔒 masqué par le client</span>'}</div></div>`;
-    };
-    wantTags(sd.cs.myTeam.concat(sd.cs.theirTeam).filter((p) => p.puuid));
-    const known = sd.cs.theirTeam.some((p) => p.puuid);
-    return `<div class="card"><h2>🏷️ Étiquettes des joueurs</h2><p class="small muted" style="margin:0 0 4px">D'après leurs dernières parties (historique public du client). Clic sur un nom pour copier son Riot ID.</p><div class="rids"><div><div class="small muted">🟦 Mon équipe</div>${sd.cs.myTeam.map((p) => line(p, true)).join('')}</div>${known ? `<div><div class="small muted">🟥 Adversaires</div>${sd.cs.theirTeam.map((p) => line(p, false)).join('')}</div>` : ''}</div>${known ? '' : '<p class="small muted" style="margin:4px 0 0">🟥 Adversaires : masqués par le client pendant la sélection, leurs étiquettes apparaîtront au chargement.</p>'}</div>`;
-  }
   function faceOff(sd, opp) {
     const rows = ROLE_ORDER.map((r) => ({ r, ally: null, enemy: 0 }));
     const leftovers = [];
@@ -842,7 +819,11 @@
     eLeft.forEach((k) => { const row = rows.find((x) => !x.enemy); if (row) row.enemy = k; });
     const teamAd = (keys) => { const cs2 = keys.map(byKey).filter(Boolean); return cs2.length ? cs2.reduce((s2, c) => s2 + champAd(c), 0) / cs2.length : null; };
     const aAd = teamAd(sd.allies.map((p) => p.champ).filter(Boolean)), eAd = teamAd(sd.enemies);
-    const cell = (c, cls, extra, attrs, rank) => `<div class="vs-cell ${cls}" ${attrs || ''}>${cIcon(c, 'ico')}<div class="grow"><div class="vs-name"><b class="ell">${c ? esc(c.name) : '…'}</b>${extra || ''}</div>${rank ? `<div class="vs-rank">${rank}</div>` : ''}${c ? dmgTag(c) : ''}</div></div>`;
+    const cell = (c, cls, extra, attrs, rank, tags) => `<div class="vs-cell ${cls}" ${attrs || ''}>${cIcon(c, 'ico')}<div class="grow"><div class="vs-name"><b class="ell">${c ? esc(c.name) : '…'}</b>${extra || ''}</div>${rank ? `<div class="vs-rank">${rank}</div>` : ''}${tags ? `<div class="ptags sm">${tags}</div>` : ''}${c ? dmgTag(c) : ''}</div></div>`;
+    /* Étiquettes de chaque joueur (façon Porofessor), en petit sous son nom */
+    const ePl = (k) => (sd.enemyPuuid[k] ? { puuid: sd.enemyPuuid[k], champ: +k, role: sd.enemyRoles[k] || '' } : null);
+    if (sd.live) wantTags(sd.allies.filter((p) => p.puuid).map((p) => ({ puuid: p.puuid, champ: +p.champ || 0, role: p.r || p.role || '' })).concat(sd.enemies.map(ePl).filter(Boolean)));
+    const tagsOf = (p) => (sd.live && p && p.puuid ? tagChips({ puuid: p.puuid, champ: +p.champ || 0 }, 4) : '');
     let h = `<div class="card vs"><div class="vs-row vs-head"><div class="vs-cell ally"><div class="grow"><b>🟦 Mon équipe</b>${aAd != null ? dmgBar(aAd) : ''}</div></div><div class="vs-role"></div><div class="vs-cell enemy"><div class="grow"><b>🟥 Adversaires</b>${eAd != null ? dmgBar(eAd) : ''}</div></div></div>`;
     h += rows.map((x) => {
       const a = x.ally, ac = a ? byKey(a.champ) : null, ec = x.enemy ? byKey(x.enemy) : null;
@@ -850,9 +831,10 @@
       const aTag = a ? `${a.isMe ? '<span class="tag gold">Toi</span>' : ''}${a.intent ? '<span class="muted small">intention</span>' : ''}${a.champ && !a.locked && !a.intent && sd.live ? '<span class="muted small">survol</span>' : ''}` : '';
       const guessed = ec && !sd.enemyFixed[x.enemy];
       const eTag = `${ec && +ec.key === opp ? '<span class="tag gold">adversaire</span>' : ''}${guessed ? '<span class="muted small" title="Rôle estimé d\'après les statistiques et la classe du champion">estimé</span>' : ''}`;
-      const aRank = a && sd.live ? `${a.name ? `<span class="muted ell">${esc(a.name)}</span>` : ''}${rankTag(a.puuid)}` : '';
+      const aId = a && a.name ? `${a.name}${a.tag ? '#' + a.tag : ''}` : '';
+      const aRank = a && sd.live ? `${aId ? `<button class="ridb muted ell" data-act="copyId" data-val="${esc(aId)}" title="Copier le Riot ID ${esc(aId)}">${esc(a.name)}</button>` : ''}${rankTag(a.puuid)}` : '';
       const eRank = ec && sd.live ? rankTag(sd.enemyPuuid[x.enemy], !sd.enemyPuuid[x.enemy]) : '';
-      return `<div class="vs-row ${mine ? 'me' : ''}">${cell(ac, 'ally', aTag, '', aRank)}<div class="vs-role" title="${ROLE_NAME[x.r]}">${ROLE_IC[x.r]}<span>${ROLE_NAME[x.r]}</span></div>${cell(ec, 'enemy' + (ec && +ec.key === opp ? ' opp' : ''), eTag, ec ? `data-act="selOpp" data-val="${ec.key}" title="Désigner comme adversaire de voie"` : '', eRank)}</div>`;
+      return `<div class="vs-row ${mine ? 'me' : ''}">${cell(ac, 'ally', aTag, '', aRank, a ? tagsOf(a) : '')}<div class="vs-role" title="${ROLE_NAME[x.r]}">${ROLE_IC[x.r]}<span>${ROLE_NAME[x.r]}</span></div>${cell(ec, 'enemy' + (ec && +ec.key === opp ? ' opp' : ''), eTag, ec ? `data-act="selOpp" data-val="${ec.key}" title="Désigner comme adversaire de voie"` : '', eRank, ec ? tagsOf(ePl(x.enemy)) : '')}</div>`;
     }).join('');
     if (sd.bans.length) h += `<div class="row" style="margin-top:8px"><span class="muted small">🚫 Bannis :</span>${sd.bans.map((k) => cIcon(byKey(k), 'ico sm ban')).join('')}</div>`;
     return h + '</div>';
@@ -863,7 +845,7 @@
     const taken = new Set([].concat(sd.bans, sd.enemies, sd.allies.filter((p) => !p.isMe && p.champ).map((p) => p.champ)));
     const cand = new Map();
     const add = (k, why) => { k = +k; if (!k || taken.has(k) || !byKey(k)) return; const o = cand.get(k) || { k, why: [], mastery: 0 }; if (why) o.why.push(why); cand.set(k, o); };
-    const mastery = R.profile ? R.profile.mastery : (NB && R.lcu.summoner && R.cfg && R.cfg.hasApiKey ? cached('mast:' + R.lcu.summoner.puuid, () => NB.riot.masteries(R.lcu.summoner.puuid)) : null);
+    const mastery = R.profile ? R.profile.mastery : (null);
     (mastery || []).forEach((m) => { add(m.championId); const o = cand.get(+m.championId); if (o) o.mastery = m.championPoints; });
     (GUIDE.beginners[role] || []).forEach((id) => { const c = D.champs[id]; if (c) add(c.key, '🎓 Conseillé pour débuter'); });
     const tier = NB ? cached('tier:' + role, () => NB.stats.tier(role, 30, 20)) : null;
@@ -903,7 +885,7 @@
     h += `<div class="card"><div class="row"><b>Mon rôle :</b>${ROLES.map((r) => `<button class="chip ${role === r ? 'on' : ''}" data-act="selRole" data-val="${r}">${ROLE_IC[r]} ${ROLE_NAME[r]}</button>`).join('')}
       ${S.select.role ? `<button class="chip" data-act="selRole" data-val="">↩ Détection automatique</button>` : (role ? `<span class="muted small">Rôle ${ROLE_SRC[sd.roleSrc] || ''}</span>` : '<span class="muted small">Rôle pas encore détecté</span>')}</div></div>`;
     /* 3 colonnes : équipes et match-up | runes et sorts | objets */
-    const leftTop = faceOff(sd, opp) + riotIdsCard(sd);
+    const leftTop = faceOff(sd, opp);
     let leftTips = '';
     if (opp) { const oc = byKey(opp); const f = needFull(oc.id); if (f) leftTips = tipsCards(f, 'enemy'); }
     const left = leftTop + leftTips;
@@ -925,7 +907,7 @@
     const M = { r: '<!--SEC:runes-->', i: '<!--SEC:items-->', x: '<!--SEC:extra-->' };
     const head = cut('', [M.r, M.i, M.x]), runes = cut(M.r, [M.i, M.x]), items = cut(M.i, [M.x]), extra = cut(M.x, []);
     const ph = (t) => `<div class="card"><p class="muted small">${t}</p></div>`;
-    const runesCol = myBuildsSelect(sd, 'runes') + (runes || ph('Les pages de runes conseillées apparaîtront ici (statistiques du collecteur).'));
+    const runesCol = myBuildsSelect(sd, 'runes') + (runes || ph('Les pages de runes conseillées apparaîtront ici (OP.GG).'));
     const itemsCol = `<div class="card scolh"><h2>🛒 Objets</h2><p class="small muted" style="margin:0">Choisis le build d'objets à suivre : il s'affiche dans « En jeu » et dans l'encart par-dessus le jeu.</p></div>` + myBuildsSelect(sd, 'items') + (items || ph('Les objets conseillés apparaîtront ici.'));
     return h + `<div class="sel3"><div class="scol">${leftTop}${head}${leftTips}${sug}${extra}</div><div class="scol">${runesCol}</div><div class="scol">${itemsCol}</div></div>`;
   }
@@ -940,7 +922,7 @@
     return { key: pageKey(r), name: `Noob LOL ${c.name} ${ROLE_NAME[role] || ''}`.trim(), primaryStyleId: +pt, subStyleId: +st,
       selectedPerkIds: [].concat(String(pr || '').split(','), String(sr || '').split(','), String(r.shards || '').split(',')).filter(Boolean).map(Number) };
   }
-  /* Moteur de base : OP.GG d'abord (par rôle, et par match-up quand l'adversaire de voie est connu), sinon les parties du collecteur */
+  /* Moteur de base : OP.GG d'abord (par rôle, et par match-up quand l'adversaire de voie est connu), sinon les statistiques fournies avec l'appli */
   function ogRaw(c, role, opp) { return NB && NB.opgg && role ? cached(`og:${c.key}:${role}:${+opp || 0}`, () => NB.opgg.build(+c.key, role, +opp || 0)) : null; }
   function baseA(c, role, opp, enemies, duo) {
     if (!NB || !role || !D.items || !c) return null;
@@ -996,7 +978,7 @@
     if (A.spells && A.spells.length) h += `${nsmRun ? '' : '<h3>Sorts d\'invocateur</h3>'}<div class="row">${A.spells.map((x, i) => `<button class="pair rbtn ${R.applied.spells === x.spells ? 'done' : ''}" ${canApply ? `data-act="applySpells" data-i="${i}"` : 'disabled'}>${spellPair(x.spells)} <span class="small">${wr(x)}</span>${R.applied.spells === x.spells ? ' ✅' : ''}</button>`).join('')}</div>`;
     h += `<p class="muted small" style="margin-top:6px">${canApply ? 'Clique sur une page ou une paire de sorts : elle est créée / sélectionnée directement dans le client.' : 'Pendant une vraie sélection, un clic applique la page ou les sorts dans le client.'}</p></div>`;
 
-    /* Kit d'objets : NoobStatMotor (option) ou statistiques du collecteur */
+    /* Kit d'objets : NoobStatMotor (option) ou OP.GG */
     h += '<!--SEC:items-->';
     if (nsmHtml) {
       h += nsmHtml;
@@ -1009,7 +991,7 @@
     h += `<div class="card"><div class="row sp"><h2 style="margin:0">🛒 Kit d'objets</h2>${A.timelineGames ? ctx(A.earlyVs, A.earlyGames) : ''}</div>`;
     if (!A.timelineGames) {
       const st = champStats(c.key, role);
-      h += '<p class="muted small">L\'ordre d\'achat arrive avec les nouvelles parties analysées (collecteur 2.2). En attendant, les objets les plus présents en fin de partie :</p>';
+      h += '<p class="muted small">L\'ordre d\'achat n\'est pas disponible pour ce champion. Les objets les plus présents en fin de partie :</p>';
       if (st && st.games) h += buildBlock(st, { compact: true, items: 6 }).replace(/<h3>Runes[\s\S]*?(?=<h3>Objets)/, '');
     } else {
       h += '<div class="kit">';
@@ -1029,7 +1011,7 @@
       h += `<div class="card"><h2>🛡️ Contre cette équipe</h2><div class="row" style="margin-bottom:6px">${sd.enemies.map((k) => cIcon(byKey(k), 'ico sm')).join('')}<span class="grow"></span>${dmgBar(1 - T.ap)}</div>
         <div class="chips small">${T.tanks.length ? `<span class="tag">🛡️ ${T.tanks.length} tank${T.tanks.length > 1 ? 's' : ''}</span>` : ''}${T.healers.length ? `<span class="tag">💚 ${T.healers.length} soigneur${T.healers.length > 1 ? 's' : ''}</span>` : ''}${T.n < 5 ? `<span class="tag">${T.n}/5 champions connus</span>` : ''}</div>`;
       const sit = A.situational || [];
-      if (!A.timelineGames) h += '<p class="muted small">Les objets adaptés arrivent avec les parties analysées par le collecteur 2.2.</p>';
+      if (!A.timelineGames) h += '<p class="muted small">Pas d\'objets adaptés disponibles pour ce champion.</p>';
       else if (!sit.length) h += '<p class="small">Composition équilibrée : garde le kit standard.</p>';
       else h += sit.map((x) => `<div class="sit"><div class="small"><b>${esc(x.why)}</b></div>${x.items.length ? `<div class="row">${x.items.map((o) => `<span class="itm" data-act="item" data-val="${o.item}">${itIcon(o.item, 'ico')}<span class="small">${Math.round(o.share * 100)} %</span></span>`).join('')}<span class="small muted">→ à placer en 3e ou 4e objet</span></div>` : `<div class="small muted">Pense à ${esc(x.hint)}.</div>`}</div>`).join('');
       h += `<p class="muted small" style="margin-top:6px">${og ? '% = part des joueurs OP.GG de ce champion qui construisent cet objet.' : '% = part des joueurs qui le construisent face à des équipes qui ressemblent à celle-ci.'}</p></div>`;
@@ -1222,7 +1204,7 @@
   const legendaryIds = (p) => p.items.filter((i) => i.slot < 6 && Builds.isLegendary((D.items || {})[String(i.id)])).map((i) => i.id);
   function coachLive(L, O, meP) {
     if (!meP || !L.me || !D.items) return;
-    if (NB && !R.profile && !R.profileErr && !R.profileLoading && R.cfg && (R.cfg.hasApiKey || R.lcu.connected)) loadProfile(); /* rang actuel → rang cible */
+    if (NB && !R.profile && !R.profileErr && !R.profileLoading && R.cfg && R.lcu.connected) loadProfile(); /* rang actuel → rang cible */
     const myTeam = L.me.team;
     const enemies = L.players.filter((p) => p.team !== myTeam);
     const LR = liveRoles(L), myRole = LR.get(meP.name) || '';
@@ -1684,7 +1666,7 @@
     if (!v) return '';
     if (v.hidden) return '<span class="ptag neu">🔒 historique masqué</span>';
     const cn = (id) => (byKey(id) || {}).name || '';
-    return v.tags.slice(0, max || 8).map((t) => `<span class="ptag ${t.k}" title="${esc(t.sub || '')}">${esc(t.t)}${t.champ ? ' ' + esc(cn(t.champ)) : ''}</span>`).join('') || '<span class="small muted">rien de marquant</span>';
+    return v.tags.filter((t) => !t.champ || cn(t.champ)).slice(0, max || 8).map((t) => `<span class="ptag ${t.k}" title="${esc(t.sub || '')}">${esc(t.t)}${t.champ ? ' ' + esc(cn(t.champ)) : ''}</span>`).join('') || '<span class="small muted">rien de marquant</span>';
   }
   /* Forme d'un joueur : ses 10 dernières parties classées avec le champion qu'il joue (clé : puuid + champion) */
   const rkey = (p) => `${(p && p.puuid) || ''}:${+((p && p.champ) || 0)}`;
@@ -1848,7 +1830,7 @@
   }
   /* =====================================================================
      NOOBSTATMOTOR (option des Réglages) : builds calculés par règles depuis data/nooblol_builds.md
-     au lieu des statistiques du collecteur.
+     au lieu des statistiques OP.GG.
      ===================================================================== */
   const nsmOn = () => !!(S.opt.nsm && typeof NSM !== 'undefined' && NSM.version);
   /* Nom anglais (ou français) d'un objet du fichier → identifiant Riot */
@@ -1932,7 +1914,7 @@
   function nsmSettings() {
     const ok = typeof NSM !== 'undefined' && NSM.version;
     return `<div class="card"><h2>🧠 Moteur de builds</h2>
-      <p class="muted small">Par défaut, les builds conseillés (runes, sorts, objets et ordre des compétences, à la sélection, au chargement et en jeu) viennent d'<b>OP.GG</b>, par rôle et par match-up quand l'adversaire de voie est connu, via leur service public officiel ; les objets d'adaptation en partie sont choisis parmi ceux que les joueurs OP.GG construisent sur ton champion. Si OP.GG ne répond pas, l'appli se rabat sur les parties analysées par le collecteur. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes restent celles du collecteur.</p>
+      <p class="muted small">Par défaut, les builds conseillés (runes, sorts, objets et ordre des compétences, à la sélection, au chargement et en jeu) viennent d'<b>OP.GG</b>, par rôle et par match-up quand l'adversaire de voie est connu, via leur service public officiel ; les objets d'adaptation en partie sont choisis parmi ceux que les joueurs OP.GG construisent sur ton champion. Si OP.GG ne répond pas, l'appli se rabat sur les statistiques fournies avec elle. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes viennent d'OP.GG.</p>
       <div class="row"><button class="chip ${S.opt.nsm ? 'on' : ''}" data-act="nsmToggle" ${ok ? '' : 'disabled'}>${S.opt.nsm ? '✅ NoobStatMotor activé' : 'NoobStatMotor désactivé'}</button>${ok ? `<span class="small muted">Base du ${esc(NSM.version)} · 1 730 builds et leurs pages de runes</span>` : '<span class="small neg">Base introuvable</span>'}${NB && NB.openNsm ? '<button class="btn ghost small" data-act="openNsm">📄 Ouvrir la base de builds</button>' : ''}</div></div>`;
   }
   function loadBuild(ld) {
@@ -1984,7 +1966,7 @@
     const same = core.join() === b.core.join() && boots === b.boots;
     return { c: b.c, role: b.role, start: b.start.slice(), core, boots, next, why: used, same };
   }
-  /* ---------- Ordre des sorts (d'après les parties du collecteur pour ce champion et ce rôle) ---------- */
+  /* ---------- Ordre des sorts (OP.GG pour ce champion et ce rôle) ---------- */
   function skillSeq(order, first) {
     const pts = { Q: 0, W: 0, E: 0, R: 0 }, seq = [];
     for (let lv = 1; lv <= 18; lv++) {
@@ -2013,7 +1995,7 @@
   }
   /* Grille 18 niveaux ; « abil » = points déjà mis (données du jeu) pour dire quoi monter maintenant */
   function skillHtml(c, plan, level, abil) {
-    if (!plan) return '<p class="muted small">Pas encore de parties avec l\'ordre des sorts pour ce champion dans le collecteur.</p>';
+    if (!plan) return '<p class="muted small">Ordre des sorts indisponible pour ce champion.</p>';
     if (plan.loading) return '<div class="loader small">Calcul…</div>';
     const full = c && R.full[c.id]; if (c) wantFull(c.id);
     const nm = (k) => { const sp = full && full.spells && full.spells['QWER'.indexOf(k)]; return sp ? sp.name : k; };
@@ -2093,7 +2075,7 @@
     if (fo && fo.spells && fo.spells[3]) T(`Méfie-toi à partir du niveau 6 : son ultime « ${fo.spells[3].name} » change les combats.`);
     if (fo && (fo.enemytips || []).length) fo.enemytips.slice(0, 3).forEach((t) => T('Conseil de Riot : ' + Dd.plain(t)));
     const mu = NB && b.role ? cached(`mu:${c.key}:${oc.key}:${b.role}`, () => NB.stats.matchup(+c.key, +oc.key, b.role, 30)) : null;
-    if (mu && mu.games >= 5) T(`D'après le collecteur : ${c.name} gagne ${Math.round((100 * mu.wins) / mu.games)} % de ses parties contre ${oc.name} (${mu.games} parties de très bons joueurs).`);
+    if (mu && mu.games >= 5) T(`D'après les statistiques : ${c.name} gagne ${Math.round((100 * mu.wins) / mu.games)} % de ses parties contre ${oc.name} (${mu.games} parties de très bons joueurs).`);
     const r = ld.oppG && recOf(ld.oppG);
     if (formOf(r) === 'hot') T(`Ton adversaire est en forme : ${r.wins} victoires sur ses ${r.games} dernières parties. Joue prudemment au début.`);
     if (formOf(r) === 'cold') T(`Ton adversaire est en difficulté : seulement ${r.wins} victoires sur ses ${r.games} dernières parties.`);
@@ -2135,7 +2117,7 @@
     [/^C'est un combattant/, () => '💪 Combattant : échanges courts'],
     [/^Méfie-toi à partir du niveau 6 : son ultime « (.+?) »/, (m) => `⚠️ Niv. 6 : ultime « ${m[1]} »`],
     [/^Conseil de Riot : (.*)$/, (m) => `💡 ${m[1]}`],
-    [/^D'après le collecteur : .*? gagne (\d+) % .*?\((\d+) parties/, (m) => `📊 ${m[1]} % de victoires dans ce match-up (${m[2]} parties)`],
+    [/^D'après les statistiques : .*? gagne (\d+) % .*?\((\d+) parties/, (m) => `📊 ${m[1]} % de victoires dans ce match-up (${m[2]} parties)`],
     [/^Ton adversaire est en forme : (\d+) victoires sur ses (\d+)/, (m) => `🔥 Il est en forme : ${m[1]}/${m[2]} victoires`],
     [/^Ton adversaire est en difficulté : seulement (\d+) victoires sur ses (\d+)/, (m) => `🧊 Il est en difficulté : ${m[1]}/${m[2]}`],
     [/^Runes de (.+?) : (.+?) — (.+?)\.?$/, (m) => `🔮 ${m[1]} · ${m[2]} : ${m[3]}`],
@@ -2499,7 +2481,7 @@
     const head = (sub) => `<div class="row sp"><h1>📊 ${P.old ? 'Partie' : 'Dernière partie'}</h1>${sub || ''}</div>`;
     if (P.status !== 'ready' || !P.match) {
       let h = head(P.status === 'waiting' ? '<span class="pill on">⏳ Riot publie les statistiques complètes (1 à 3 min)…</span>' : '');
-      if (P.status === 'live-only') h += `<div class="card"><p class="muted">${P.reason === 'nokey' ? 'Statistiques complètes indisponibles : le client League of Legends n\'était pas lancé (ou ajoute une clé Riot dans les Réglages).' : esc(P.reason || 'Statistiques complètes indisponibles pour cette partie.')} Voici l'état final de la partie :</p></div>`;
+      if (P.status === 'live-only') h += `<div class="card"><p class="muted">${P.reason === 'nokey' ? 'Statistiques complètes indisponibles : le client League of Legends n\'était pas lancé.' : esc(P.reason || 'Statistiques complètes indisponibles pour cette partie.')} Voici l'état final de la partie :</p></div>`;
       if (P.live) h += playersPanel(P.live);
       else h += '<div class="loader">Récupération…</div>';
       if (P.status === 'live-only' && R.advLastGid) h += adviceTab(R.advLastGid);
@@ -2663,36 +2645,16 @@
      ===================================================================== */
   function viewSettings() {
     if (!NB) return '<h1>Réglages</h1>' + desktopOnly('Les réglages') + infoCard();
-    const c = R.cfg || {}, col = R.col || {};
+    const c = R.cfg || {};
     const plats = (R.info && R.info.platforms) || {};
     let h = '<h1>⚙️ Réglages</h1><div class="cols"><div>';
-    h += `<div class="card gold"><h2>🔑 Clé API Riot</h2>
-      <p class="muted small">Gratuite, elle permet de lire ton compte et d'analyser des parties pour les statistiques. Crée-la sur <a href="https://developer.riotgames.com" data-ext="1">developer.riotgames.com</a> (connexion avec ton compte Riot) et colle-la ici. Une clé de développement expire au bout de 24 h : pour ne plus la renouveler, demande une clé « Personal » sur le même site.</p>
-      <div class="row"><input type="password" id="apiKey" class="grow" placeholder="${c.hasApiKey ? '•••••••• (clé enregistrée)' : 'RGAPI-xxxxxxxx-xxxx-…'}" autocomplete="off"><button class="btn small" data-act="saveKey">Enregistrer</button>${c.hasApiKey ? '<button class="btn ghost small" data-act="testKey">Tester</button>' : ''}</div>
-      ${R.keyMsg ? `<p class="small">${esc(R.keyMsg)}</p>` : ''}
-      ${c.hasApiKey ? `<div class="row keystate"><span class="small">${R.key.state === 'expired' ? '❌ <b>Clé expirée</b>' : R.key.state === 'ok' ? `✅ Clé valide${R.key.permanent ? ' (clé permanente)' : R.key.savedAt ? ` · enregistrée le ${new Date(R.key.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, expire vers ${new Date(R.key.savedAt + 24 * 3600000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} si c'est une clé de développement` : ''}` : '⏳ Vérification…'}</span></div>` : ''}
-      <div class="row" style="margin-top:6px"><button class="btn hex small" data-act="renewKey">🔄 ${c.hasApiKey ? 'Renouveler ma clé' : 'Obtenir ma clé'} automatiquement</button><span class="muted small">Ouvre le portail Riot : tu te connectes et tu coches le captcha, Noob LOL fait le reste.</span></div>
-      <p class="muted small">${c.keyEncrypted ? '🔒 Clé chiffrée par Windows sur ce PC.' : ''} Elle n'est jamais envoyée ailleurs que chez Riot.</p></div>`;
     h += `<div class="card"><h2>👤 Mon compte</h2>
       <label>Serveur</label><select data-cfg="platform">${Object.keys(plats).map((p) => `<option value="${p}" ${c.platform === p ? 'selected' : ''}>${esc(plats[p])}</option>`).join('')}</select>
-      <div class="row" style="margin-top:8px"><div class="grow"><label>Riot ID</label><input type="text" data-cfg="riotId.gameName" value="${esc((c.riotId || {}).gameName)}" placeholder="Pseudo"></div><div style="width:110px"><label>Tag</label><input type="text" data-cfg="riotId.tagLine" value="${esc((c.riotId || {}).tagLine)}" placeholder="EUW"></div></div>
-      ${R.lcu.summoner && R.lcu.summoner.tagLine ? `<button class="btn ghost small" style="margin-top:8px" data-act="useClientId">Utiliser le compte du client (${esc(R.lcu.summoner.gameName)}#${esc(R.lcu.summoner.tagLine)})</button>` : ''}
       <label style="margin-top:8px">Dossier de League of Legends</label><input type="text" data-cfg="lolPath" value="${esc(c.lolPath)}">
       <p class="muted small">Client : ${R.lcu.connected ? '🟢 détecté' : '⚪ non détecté'}. Noob LOL lit le client (phase, sélection) sans jamais cliquer à ta place.</p>
       <div class="chips"><button class="chip ${c.autoMode ? 'on' : ''}" data-act="cfgToggle" data-val="autoMode">Changer d'écran automatiquement (sélection → en jeu)</button></div></div>`;
     h += infoCard();
     h += '</div><div>';
-    const running = col.running;
-    h += `<div class="card"><h2>📊 Collecteur de statistiques</h2>
-      <p class="muted small">Il récupère des parties classées récentes de joueurs Maître, Grand maître et Challenger de ton serveur (API officielle de Riot) et calcule runes, objets, sorts et match-ups par champion et par rôle. Tout est stocké sur ton PC. Avec une clé de développement (100 requêtes / 2 min, 2 requêtes par partie : résultat + chronologie des achats) : environ 1 500 parties par heure. Une clé de développement expire au bout de 24 h.</p>
-      <div class="kpis"><div><b>${nf(col.matches)}</b><span>parties analysées</span></div><div><b>${nf(col.picks)}</b><span>lignes champion</span></div><div><b>${nf(col.pending)}</b><span>en attente</span></div><div><b>${nf(col.seeds)}</b><span>joueurs suivis</span></div></div>
-      <p class="small">${running ? '🟢 En cours…' : '⏸️ À l\'arrêt'}${col.lastError ? ` · <span class="neg">${esc(col.lastError)}</span>` : ''}</p>
-      <div class="row"><button class="btn ${running ? 'danger' : ''} small" data-act="${running ? 'colStop' : 'colStart'}" ${c.hasApiKey ? '' : 'disabled'}>${running ? '⏸️ Arrêter' : '▶ Démarrer'}</button>
-      <button class="chip ${(c.collector || {}).autoStart ? 'on' : ''}" data-act="colAuto">Démarrer avec l'appli</button><button class="btn ghost small" data-act="colClear">Vider les statistiques</button></div>
-      <h3>🤝 Partager mes statistiques</h3>
-      <p class="muted small">« Exporter » crée un fichier <b>.nooblolstats</b> à donner à un ami. Chez lui, un double-clic sur ce fichier ouvre Noob LOL, qui lui propose de l'importer. Ses parties sont <b>ajoutées</b> aux siennes, sans doublon : rien n'est effacé. Le fichier ne contient que les statistiques du collecteur, ni ta clé Riot, ni tes builds, ni ton compte.</p>
-      <div class="row"><button class="btn small" data-act="statsExport" ${col.matches ? '' : 'disabled'}>📤 Exporter mes statistiques</button><button class="btn ghost small" data-act="statsImport">📥 Importer des statistiques</button></div>
-      ${importAskCard()}</div>`;
     h += voiceSettings();
     h += miniSettings();
     h += '</div></div>';
@@ -2756,19 +2718,6 @@
     NB.loadov.update({ preview: true, teams: [{ side: 'ORDER', mine: true, players: pick.slice(0, 5).map(P) }, { side: 'CHAOS', mine: false, players: pick.slice(5).map((c, i) => P(c, i + 5)) }] }).catch(() => {});
     clearTimeout(R.layTimer);
     R.layTimer = setTimeout(() => { R.loadovKey = ''; NB.loadov.update(null).catch(() => {}); if (isLoading()) loadovSync(loadingData()); }, 20000);
-  }
-  /* Import de statistiques reçues : confirmation (fichier choisi ou ouvert d'un double-clic) */
-  function importAskCard() {
-    const a = R.importAsk; if (!a) return '';
-    const m = a.meta || {};
-    return `<div class="card gold" style="margin-top:8px"><h3 style="margin-top:0">📥 Importer « ${esc(a.name)} » ?</h3>
-      <p class="small">${nf(m.matches || 0)} parties analysées${m.platform ? ` · serveur ${esc(String(m.platform).toUpperCase())}` : ''}${m.patches && m.patches.length ? ` · patchs ${esc(m.patches.join(', '))}` : ''}${m.exportedAt ? ` · exporté le ${new Date(m.exportedAt).toLocaleDateString('fr-FR')}` : ''}.</p>
-      <p class="small muted">Ces parties seront ajoutées aux tiennes, sans doublon.</p>
-      <div class="row"><button class="btn small" data-act="statsImportOk" ${R.importBusy ? 'disabled' : ''}>${R.importBusy ? '⏳ Import en cours…' : '✅ Importer'}</button><button class="btn ghost small" data-act="statsImportNo">Annuler</button></div></div>`;
-  }
-  function askImport(file) {
-    NB.stats.inspect(file).then((a) => { if (!a) return; R.importAsk = a; S.mode = 'settings'; render(); setTimeout(() => { const el = document.querySelector('[data-act=statsImportOk]'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); })
-      .catch((e) => toast('❌ ' + e.message));
   }
   function miniSettings() {
     const c = R.cfg || {}, m = c.minimap || {};
@@ -2971,20 +2920,7 @@
       }
       case 'opt': S.opt[v] = !S.opt[v]; if (v === 'voice' && S.opt.voice) speak('Annonces vocales activées.'); render(true); break;
       /* Réglages */
-      case 'saveKey': {
-        const k = (document.getElementById('apiKey') || {}).value || '';
-        R.keyMsg = 'Vérification…'; render(true);
-        NB.config.setKey(k.trim()).then(() => { R.keyMsg = k.trim() ? '✅ Clé valide et enregistrée.' : 'Clé supprimée.'; R.profile = null; R.profileErr = ''; }).catch((e) => { R.keyMsg = '❌ ' + e.message; })
-          .finally(() => NB.config.get().then((c) => { R.cfg = c; render(true); }));
-        break;
-      }
-      case 'testKey': R.keyMsg = 'Vérification…'; render(true); NB.config.testKey().then(() => { R.keyMsg = '✅ La clé fonctionne.'; }).catch((e) => { R.keyMsg = '❌ ' + e.message; }).finally(() => render(true)); break;
-      case 'useClientId': cfgSet({ riotId: { gameName: R.lcu.summoner.gameName, tagLine: R.lcu.summoner.tagLine } }); R.profile = null; break;
       case 'cfgToggle': cfgSet({ [v]: !(R.cfg || {})[v] }); break;
-      case 'colStart': NB.collector.start().then((s) => { R.col = s; render(true); }); break;
-      case 'colStop': NB.collector.stop().then((s) => { R.col = s; render(true); }); break;
-      case 'colAuto': cfgSet({ collector: { autoStart: !((R.cfg || {}).collector || {}).autoStart } }); break;
-      case 'colClear': if (confirmTap(el, 'Tout effacer ? Clique encore')) NB.stats.clear().then(() => { cache.clear(); return NB.collector.status(); }).then((s) => { R.col = s; render(true); }); break;
       case 'miniEmbed': S.opt.miniEmbed = !S.opt.miniEmbed; MM.err = ''; render(true); break;
       case 'miniRetry': MM.err = ''; mmStop(); render(true); break;
       case 'miniOpen': NB.minimap.open().then(() => { R.miniOpen = true; render(true); }).catch((e) => toast(e.message)); break;
@@ -3010,16 +2946,9 @@
         S.gameBuild = { kind: team ? 'team' : 'matchup', gameId: g.gameId, champ: b.c.id, build: { id: 'game-' + g.gameId, name: team ? 'Conseillé vs équipe' : b.bl ? `Conseillé vs ${[b.bl.eSup, b.bl.eAdc].filter(Boolean).map((x) => x.name).join(' + ')}` : `Conseillé${b.oc ? ' vs ' + b.oc.name : ''}`, champ: b.c.id, roles: b.role ? [b.role] : [], start: b.start.slice(), core: b.core.slice(), boots: b.boots || 0, situational: b.next.slice() } };
         save(); R.ovKey = ''; toast('⭐ Ce build sera suivi dans l\'encart en jeu'); render(true); break; }
       case 'unfollowGameBuild': S.gameBuild = null; save(); R.ovKey = ''; render(true); break;
-      case 'statsExport': NB.stats.exportFile().then((r) => { if (r) toast(`📤 ${nf(r.matches)} parties exportées (${(r.size / 1048576).toFixed(1).replace('.', ',')} Mo) : ${r.path.split(/[\\/]/).pop()}`); }).catch((e) => toast('❌ ' + e.message)); break;
-      case 'statsImport': askImport(); break;
-      case 'statsImportNo': R.importAsk = null; render(true); break;
-      case 'statsImportOk': { const a = R.importAsk; if (!a || R.importBusy) break; R.importBusy = true; render(true);
-        NB.stats.importFile(a.file).then((r) => { toast(`✅ ${nf(r.matches)} nouvelles parties ajoutées (total : ${nf(r.total)})`); R.importAsk = null; cache.clear(); return NB.collector.status().then((c) => { R.col = c; }); })
-          .catch((e) => toast('❌ ' + e.message)).finally(() => { R.importBusy = false; render(true); }); break; }
       case 'simOpen': NB.sim.open().catch((e) => toast('❌ ' + e.message)); break;
       case 'openData': NB.openData().catch(() => {}); break;
       case 'checkUpdate': R.upd = Object.assign({}, R.upd, { state: 'checking' }); render(true); NB.update.check().then((u) => { R.upd = u; render(true); }).catch((e) => { R.upd = { state: 'error', error: e.message, checkedAt: Date.now() }; render(true); }); break;
-      case 'renewKey': NB.key.renew().then(() => { R.key.renewing = true; renderTop(); if (S.mode === 'settings') render(true); }).catch((e) => toast('❌ ' + e.message)); break;
       case 'reloadData': if (window.caches) window.caches.delete('nooblol-ddragon').finally(() => location.reload()); else location.reload(); break;
       case 'wipe': if (confirmTap(el, 'Tout effacer ? Clique encore')) { const keep = { myRunes: S.myRunes, myItems: S.myItems, selItems: S.selItems, seeded: S.seeded }; localStorage.setItem(KEY, JSON.stringify(Object.assign(defaults(), keep))); location.reload(); } break;
       default: break;
@@ -3110,8 +3039,8 @@
     let prevPhase = 'None';
     NB.lcu.on((st) => {
       const old = R.lcu; R.lcu = st;
-      /* Client LoL lancé après l'appli : sans clé, le compte et l'historique se lisent maintenant dans le client */
-      if (st.summoner && !(old && old.summoner) && R.cfg && !R.cfg.hasApiKey) { R.profileErr = ''; R.histErr = ''; if (!R.profile) loadProfile(); if (!R.hist) loadHistory(); }
+      /* Client LoL lancé après l'appli : le compte et l'historique se lisent maintenant dans le client */
+      if (st.summoner && !(old && old.summoner) && R.cfg) { R.profileErr = ''; R.histErr = ''; if (!R.profile) loadProfile(); if (!R.hist) loadHistory(); }
       if (st.game && (!old.game || old.game.gameId !== st.game.gameId)) { R.loadOpp = 0; R.recent = {}; }
       if (/InProgress|Reconnect/.test(st.phase) && !/InProgress|Reconnect/.test(old.phase || '')) { R.inProgressAt = Date.now(); setTimeout(() => { try { if (isLoading() && D.champs) loadovSync(loadingData()); } catch (e) { /* ignoré */ } }, 3100); }
       if (!/InProgress|Reconnect/.test(st.phase)) R.inProgressAt = 0;
@@ -3129,11 +3058,9 @@
       if (S.mode === 'select' && !busy()) render(true); else renderTop();
     });
     NB.live.on((d) => { if (d && !R.live && R.cfg && R.cfg.autoMode !== false) S.mode = 'game'; onLive(d); try { if (d && started(d)) loadovSync(null); else if (isLoading() && D.champs) loadovSync(loadingData()); } catch (e) { /* ignoré */ } });
-    NB.collector.on((s) => { const grew = R.col && s.picks !== R.col.picks; R.col = s; if (grew && s.picks % 50 < 10) cache.clear(); if (S.mode === 'settings' && !busy()) render(true); });
     NB.minimap.onState((open) => { R.miniOpen = open; if (!busy()) render(true); });
     NB.onUpdate((u) => { R.update = u; renderTop(); });
     if (NB.overlay && NB.overlay.onOpenItem) NB.overlay.onOpenItem((id) => { if (S.mode !== 'prep') lastMode = S.mode; openView('item', id); });
-    if (NB.stats.onOpenFile) { NB.stats.onOpenFile((f) => askImport(f)); NB.stats.pendingFile().then((f) => { if (f) askImport(f); }).catch(() => {}); }
     if (NB.update) { NB.update.on((u) => { R.upd = u; if (S.mode === 'settings' && !busy()) render(true); }); NB.update.state().then((u) => { R.upd = u; }).catch(() => {}); }
     NB.postgame.on((d) => {
       const fresh = !R.post || R.post.at !== d.at;
@@ -3141,20 +3068,9 @@
       if (fresh && !d.old && R.cfg && R.cfg.autoMode !== false && !R.live) { S.mode = 'game'; S.postTab = 'resume'; }
       if (!busy()) render(true);
     });
-    NB.key.on((k) => {
-      const was = R.key.state; R.key = k;
-      if (k.state === 'expired' && was !== 'expired' && !R.live) speak('Ta clé Riot a expiré. Clique sur Renouveler ma clé.', 'key-expired-' + Math.floor(Date.now() / 3600000));
-      renderTop(); if (S.mode === 'settings' && !busy()) render(true);
-    });
-    NB.key.onRenewed((k) => {
-      R.key = k; R.keyMsg = '✅ Nouvelle clé récupérée, vérifiée et enregistrée.'; R.profile = null; R.profileErr = ''; cache.clear();
-      toast('✅ Nouvelle clé Riot enregistrée'); speak('Nouvelle clé Riot enregistrée.');
-      NB.config.get().then((c) => { R.cfg = c; render(true); });
-    });
-    NB.key.status().then((k) => { R.key = k; renderTop(); }).catch(() => {});
     NB.postgame.get().then((d) => { if (d) { R.post = d; if (S.mode === 'game') render(true); } }).catch(() => {});
-    Promise.all([NB.config.get(), NB.info(), NB.lcu.state(), NB.collector.status(), NB.minimap.isOpen(), NB.live.state()]).then(([c, i, l, col, mo, lv]) => {
-      R.cfg = c; R.info = i; R.lcu = l || R.lcu; R.col = col; R.miniOpen = mo; prevPhase = R.lcu.phase;
+    Promise.all([NB.config.get(), NB.info(), NB.lcu.state(), NB.minimap.isOpen(), NB.live.state()]).then(([c, i, l, mo, lv]) => {
+      R.cfg = c; R.info = i; R.lcu = l || R.lcu; R.miniOpen = mo; prevPhase = R.lcu.phase;
       if (lv) onLive(lv);
       if (R.lcu.phase === 'ChampSelect') S.mode = 'select';
       render(true);
