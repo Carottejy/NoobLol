@@ -587,7 +587,14 @@ test('étiquettes de joueurs : OTP, débutant avec le champion, série, style de
   const t = playerTags(games, 'x', 17, { level: 300, solo: { wins: 10, losses: 10 } }, 'top');
   const names = t.map((x) => x.t);
   assert.ok(names.includes('OTP') && t.find((x) => x.t === 'OTP').champ === 54);
-  assert.ok(names.includes('Débutant avec'));
+  assert.ok(names.includes('1ère partie'));
   assert.ok(names.includes("4 victoires d'affilée"));
-  assert.ok(names.includes('Joueur agressif') && names.includes('Meurt souvent') && names.includes('Gros farmer'));
+  assert.ok(names.includes('Laner agressif') && names.includes('Meurt souvent') && names.includes('Bon CSer'));
+  assert.ok(t.every((x, i) => !i || t[i - 1].w >= x.w), 'triées par importance');
+  /* Jungler qui envahit, joue hors de son poste ce soir, et pousse les tours */
+  const J = Array.from({ length: 20 }, (_, i) => G(i, 64, i % 2 === 0, { neutralMinionsKilledEnemyJungle: 12, damageDealtToTurrets: 6000, totalMinionsKilled: 20, neutralMinionsKilled: 150 }));
+  J.forEach((g) => { g.participants[0].spell1Id = 11; g.participants[0].timeline = { lane: 'JUNGLE', role: 'NONE' }; });
+  const n2 = playerTags(J, 'x', 64, null, 'jungle').map((x) => x.t);
+  assert.ok(n2.includes('Invader') && n2.includes('Destructeur de tours') && n2.includes('OTP') && n2.includes('Spécialiste du poste'), n2.join());
+  assert.ok(playerTags(J, 'x', 64, null, 'adc').some((x) => x.t === 'Hors de son rôle'));
 });

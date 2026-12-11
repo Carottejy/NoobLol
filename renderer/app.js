@@ -823,7 +823,7 @@
     /* Étiquettes de chaque joueur (façon Porofessor), en petit sous son nom */
     const ePl = (k) => (sd.enemyPuuid[k] ? { puuid: sd.enemyPuuid[k], champ: +k, role: sd.enemyRoles[k] || '' } : null);
     if (sd.live) wantTags(sd.allies.filter((p) => p.puuid).map((p) => ({ puuid: p.puuid, champ: +p.champ || 0, role: p.r || p.role || '' })).concat(sd.enemies.map(ePl).filter(Boolean)));
-    const tagsOf = (p) => (sd.live && p && p.puuid ? tagChips({ puuid: p.puuid, champ: +p.champ || 0 }, 4) : '');
+    const tagsOf = (p) => (sd.live && p && p.puuid ? tagChips({ puuid: p.puuid, champ: +p.champ || 0 }, 5) : '');
     let h = `<div class="card vs"><div class="vs-row vs-head"><div class="vs-cell ally"><div class="grow"><b>🟦 Mon équipe</b>${aAd != null ? dmgBar(aAd) : ''}</div></div><div class="vs-role"></div><div class="vs-cell enemy"><div class="grow"><b>🟥 Adversaires</b>${eAd != null ? dmgBar(eAd) : ''}</div></div></div>`;
     h += rows.map((x) => {
       const a = x.ally, ac = a ? byKey(a.champ) : null, ec = x.enemy ? byKey(x.enemy) : null;
@@ -1660,11 +1660,11 @@
       .finally(() => { miss.forEach((p) => R.tagsPending.delete(rkey(p))); soon(); });
   }
   function tagChips(p, max) {
-    if (!p || !p.puuid) return '<span class="ptag neu">🔒 profil masqué</span>';
+    if (!p || !p.puuid) return '<span class="ptag mute">🔒 profil masqué</span>';
     const v = R.tags[rkey(p)];
     if (v === undefined) return '<span class="small muted">…</span>';
     if (!v) return '';
-    if (v.hidden) return '<span class="ptag neu">🔒 historique masqué</span>';
+    if (v.hidden) return '<span class="ptag mute">🔒 historique masqué</span>';
     const cn = (id) => (byKey(id) || {}).name || '';
     return v.tags.filter((t) => !t.champ || cn(t.champ)).slice(0, max || 8).map((t) => `<span class="ptag ${t.k}" title="${esc(t.sub || '')}">${esc(t.t)}${t.champ ? ' ' + esc(cn(t.champ)) : ''}</span>`).join('') || '<span class="small muted">rien de marquant</span>';
   }

@@ -72,7 +72,10 @@ class SimServer extends EventEmitter {
       const base = 9000 + 100 * Object.keys(S.players).indexOf(id);
       const games = (p.history || []).map((g, i) => ({ gameId: base + i, platformId: 'EUW1', gameCreation: Date.now() - (i + 1) * 3600000, gameDuration: g.dur || 1800, queueId: i % 4 === 3 ? 400 : i % 2 ? 440 : 420, gameMode: 'CLASSIC',
         participantIdentities: [{ participantId: 1, player: { puuid: id, gameName: p.gameName, tagLine: p.tagLine } }],
-        participants: [{ participantId: 1, championId: g.champ || (i % 3 !== 2 ? p.champ || 0 : 0), stats: { win: !!g.win, kills: g.k, deaths: g.d, assists: g.a, totalMinionsKilled: 110 + ((i * 37 + id.length * 11) % 150), neutralMinionsKilled: (i * 7) % 20, visionScore: 10 + ((i * 13 + id.length) % 30), firstBloodKill: (i + id.length) % 4 === 0 } }] }));
+        participants: [{ participantId: 1, championId: g.champ || (i % 3 !== 2 ? p.champ || 0 : 0), stats: { win: !!g.win, kills: g.k, deaths: g.d, assists: g.a, totalMinionsKilled: 110 + ((i * 37 + id.length * 11) % 150), neutralMinionsKilled: (i * 7) % 20, visionScore: 10 + ((i * 13 + id.length) % 30), firstBloodKill: (i + id.length) % 4 === 0,
+          goldEarned: 9000 + ((i * 53 + id.length * 17) % 7000), totalDamageDealtToChampions: 14000 + ((i * 911 + id.length * 97) % 22000), damageDealtToTurrets: (i * 733 + id.length * 211) % 9000, turretKills: (i + id.length) % 3,
+          neutralMinionsKilledEnemyJungle: (id.length % 3 === 0 ? 9 : 1) + (i % 5), timeCCingOthers: 20 + ((i * 7 + id.length) % 60), pentaKills: i === 5 && id.length % 4 === 0 ? 1 : 0 },
+          timeline: { lane: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'BOTTOM'][(id.length + (i % 7 === 6 ? 1 : 0)) % 5], role: (id.length % 5) === 4 ? 'DUO_SUPPORT' : 'SOLO' } }] }));
       return this.send(res, 200, { accountId: 0, games: { gameCount: games.length, games } });
     }
     /* Détail complet d'une partie de l'historique (comme l'onglet Historique du client) : le joueur + 9 autres */

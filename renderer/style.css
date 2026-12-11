@@ -860,7 +860,8 @@ body[data-mode=select] .topbar { max-width: none; }
 .ptag { font-size: .7rem; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel2); white-space: nowrap; cursor: default; }
 .ptag.pos { border-color: rgba(95, 209, 138, .55); color: #8fe3ad; }
 .ptag.neg { border-color: rgba(232, 96, 106, .55); color: #f0959b; }
-.ptag.neu { color: var(--muted); }
+.ptag.neu { border-color: rgba(240, 170, 70, .55); color: #f3c27a; }
+.ptag.mute { color: var(--muted); }
 
 .ptags.sm { gap: 2px; margin: 2px 0 1px; }
 .ptags.sm .ptag { font-size: .62rem; padding: 0 5px; line-height: 1.45; }

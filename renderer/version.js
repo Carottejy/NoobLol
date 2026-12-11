@@ -1,6 +1,10 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.25.0';
+var APP_VERSION = '3.26.0';
 var APP_RELEASES = [
+  { v: '3.26.0', date: '2026-12-11', notes: [
+    'Étiquettes de joueurs plus variées et plus ciblées, dans l\'esprit de Porofessor : OTP, <3 (champion préféré), 1ère partie, Peu joué avec, Excellent / Mauvais avec, Hors de son rôle, Spécialiste du poste, Victorieux, En mauvaise passe, Laner ou Jungler agressif, Laner passif, Invader, Bon CSer, Split pusher, Destructeur de tours, Roam beaucoup, Gros dégâts, Millionnaire, Beaucoup de contrôles, Chasseur d\'objectifs, Pentakill récent…',
+    'Le style de jeu est calculé sur les parties du joueur à son poste actuel quand il en a assez. Les étiquettes sont triées par importance (5 par joueur sur les slots). Couleurs : vert = point fort, rouge = point faible, orange = info.',
+  ]},
   { v: '3.25.0', date: '2026-12-11', notes: [
     'Sélection : les étiquettes des joueurs (OTP, Débutant avec…, séries, Laner passif…) s\'affichent en petit directement sous le nom de chaque joueur, à la place de la carte séparée. Clic sur un pseudo de ton équipe : son Riot ID est copié.',
     'La clé API Riot et le collecteur de statistiques sont supprimés : plus de réglage, de bandeau ni d\'annonce vocale sur la clé. Une clé enregistrée par une ancienne version est effacée. Ton compte, ton historique et les stats de fin de partie sont lus dans le client League of Legends ; les builds viennent d\'OP.GG.',
