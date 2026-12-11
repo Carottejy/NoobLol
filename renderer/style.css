@@ -867,3 +867,22 @@ body[data-mode=select] .topbar { max-width: none; }
 .ptags.sm .ptag { font-size: .62rem; padding: 0 5px; line-height: 1.45; }
 .vs-cell.enemy .ptags.sm { justify-content: flex-end; }
 .vs-rank .ridb { font-size: inherit; max-width: 9em; }
+
+/* Débrief de partie */
+.dbf-hero.neg { border-left: 3px solid var(--them, #e8606a); } .dbf-hero.pos { border-left: 3px solid #5fd18a; }
+.grades { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.gcell { display: flex; align-items: center; gap: 6px; }
+.grade { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; font-weight: 800; font-size: .95rem; border: 1px solid var(--line); }
+.grade.big { width: 40px; height: 40px; font-size: 1.4rem; border-radius: 10px; }
+.grade.gS { background: rgba(240,190,90,.2); color: #ffd27a; border-color: #c9a24a; } .grade.gA { background: rgba(95,209,138,.18); color: #8fe3ad; border-color: rgba(95,209,138,.6); }
+.grade.gB { background: rgba(111,168,255,.18); color: #a9c8ff; border-color: rgba(111,168,255,.55); } .grade.gC { background: rgba(240,170,70,.15); color: #f3c27a; border-color: rgba(240,170,70,.5); }
+.grade.gD { background: rgba(232,96,106,.16); color: #f0959b; border-color: rgba(232,96,106,.55); }
+.dbf-facts li, .dbf-est li { margin: 3px 0; } .dbf-est li { color: var(--muted); font-style: italic; }
+.dbf-cost { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); }
+.dbf-focus p { margin: 4px 0; }
+.dbf-deaths .drow { display: grid; grid-template-columns: 48px 120px 1fr 70px; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+.dbf-deaths .drow:first-child { border-top: 0; } .dbf-deaths .dtags { display: flex; flex-wrap: wrap; gap: 3px; }
+.dbf-deaths .sev { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #e8606a var(--s), var(--line) var(--s)); }
+.curve .band { fill: rgba(255,255,255,.06); } .curve .band.neg { fill: rgba(232,96,106,.22); } .curve .band.pos { fill: rgba(95,209,138,.22); } .curve .band.sec { fill: rgba(240,170,70,.13); }
+.curve .tk.bt { fill: var(--text); font-weight: 700; }
+.curve .dot.death { fill: #e8606a; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }

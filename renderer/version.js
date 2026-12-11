@@ -1,6 +1,12 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.27.0';
+var APP_VERSION = '3.28.0';
 var APP_RELEASES = [
+  { v: '3.28.0', date: '2026-12-11', notes: [
+    'Nouveau : onglet « 🎯 Débrief » en fin de partie, aussi pour les parties passées ouvertes depuis Mon compte (Faille de l\'invocateur, parties de plus de 5 min). Tout est calculé par l\'appli à partir de la chronologie de la partie, sans IA et sans site tiers.',
+    'Le moment clé (fenêtre de 90 s où la partie a le plus basculé et où tu étais impliqué), avec les faits observés séparés des estimations, et le coût de l\'erreur : écart d\'or avant/après, objectifs et tours perdus dans les 90 s. En victoire sans moment négatif : ce qui a marché.',
+    'Tes morts analysées (pris seul, trop avancé sans vision, mort juste avant un objectif, infériorité numérique, duel avec retard d\'or, plongée ratée, erreur de fin de partie, même erreur répétée) avec une gravité, et des notes de S à D sur 6 catégories (lane, combats, survie, revenus, vision, objectifs), pondérées selon ton poste.',
+    'Une seule piste à tester à la partie suivante, avec un critère mesurable vérifié automatiquement au débrief suivant (✅ / ❌), un suivi de tes pistes, et la courbe d\'écart d\'or avec le moment clé, les autres moments et tes morts.',
+  ]},
   { v: '3.27.0', date: '2026-12-11', notes: [
     'Réglages : champ facultatif « Clé API Riot personnelle ». La clé est vérifiée auprès de Riot, chiffrée par Windows sur ton PC et n\'est envoyée qu\'à Riot. Elle sert de secours quand le client LoL ne donne pas le rang ou les dernières parties d\'un joueur. Un profil masqué reste masqué.',
   ]},

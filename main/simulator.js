@@ -101,6 +101,37 @@ class SimServer extends EventEmitter {
       }
       return this.send(res, 404, {});
     }
+    /* Chronologie d'une partie de l'historique (une image par minute, événements) pour le débrief */
+    mm = url.match(/^\/lol-match-history\/v1\/game-timelines\/(\d+)$/);
+    if (m === 'GET' && mm) {
+      const gid = +mm[1], keys = Object.keys(S.players), id = keys[Math.floor((gid - 9000) / 100)], p = S.players[id];
+      const g = p && (p.history || [])[(gid - 9000) % 100];
+      if (!g) return this.send(res, 404, {});
+      const mins = Math.floor((g.dur || 1800) / 60), win = !!g.win;
+      const lanePos = [[1500, 12500], [4500, 8500], [7400, 7400], [12500, 2200], [12300, 2000]];
+      const posOf = (k, mn) => { const [x, y] = lanePos[k % 5]; const red = k >= 5; const j = ((k * 37 + mn * 53) % 900) - 450; return red ? { x: Math.min(14500, x + 600 + j), y: Math.min(14500, y + 600 - j) } : { x: Math.max(300, x - 600 + j), y: Math.max(300, y - 600 - j) }; };
+      const ev = [], at = (mn, sec) => mn * 60000 + sec * 1000;
+      ev.push({ type: 'CHAMPION_KILL', timestamp: at(6, 20), killerId: 9, victimId: 1, assistingParticipantIds: [], position: { x: 11800, y: 2600 } });
+      ev.push({ type: 'ELITE_MONSTER_KILL', timestamp: at(8, 5), killerId: 2, monsterType: 'HORDE', position: { x: 4900, y: 10400 } });
+      ev.push({ type: 'CHAMPION_KILL', timestamp: at(9, 10), killerId: 1, victimId: 9, assistingParticipantIds: [5], position: { x: 12000, y: 2400 } });
+      ev.push({ type: 'CHAMPION_KILL', timestamp: at(16, 42), killerId: 7, victimId: 1, assistingParticipantIds: [8], position: { x: 9900, y: 5200 } });
+      ev.push({ type: 'ELITE_MONSTER_KILL', timestamp: at(17, 10), killerId: 7, monsterType: 'DRAGON', monsterSubType: 'FIRE_DRAGON', position: { x: 9866, y: 4414 } });
+      ev.push({ type: 'BUILDING_KILL', timestamp: at(17, 48), killerId: 9, teamId: 100, buildingType: 'TOWER_BUILDING', laneType: 'BOT_LANE', towerType: 'OUTER_TURRET', position: { x: 10504, y: 1029 } });
+      ev.push({ type: 'CHAMPION_KILL', timestamp: at(22, 30), killerId: 1, victimId: 8, assistingParticipantIds: [2, 3], position: { x: 7600, y: 7200 } });
+      ev.push({ type: 'ELITE_MONSTER_KILL', timestamp: at(23, 0), killerId: 2, monsterType: 'DRAGON', monsterSubType: 'WATER_DRAGON', position: { x: 9866, y: 4414 } });
+      if (mins > 27) { ev.push({ type: 'CHAMPION_KILL', timestamp: at(26, 15), killerId: 6, victimId: 1, assistingParticipantIds: [7, 10], position: { x: 6200, y: 9800 } }); ev.push({ type: 'ELITE_MONSTER_KILL', timestamp: at(27, 5), killerId: 7, monsterType: 'BARON_NASHOR', position: { x: 5007, y: 10471 } }); }
+      for (let mn = 1; mn < mins; mn += 3) ev.push({ type: 'WARD_PLACED', timestamp: at(mn, 30), creatorId: 5, wardType: 'YELLOW_TRINKET' });
+      const frames = [];
+      for (let mn = 0; mn <= mins; mn++) {
+        const pf = {};
+        for (let k = 0; k < 10; k++) {
+          const lead = (k < 5 ? 1 : -1) * (win ? 1 : -1) * Math.max(0, mn - 18) * 45 - (k === 0 && mn >= 17 && mn < 22 ? 300 : 0);
+          pf[String(k + 1)] = { participantId: k + 1, totalGold: 500 + mn * 390 + lead + k * 3, currentGold: 300, xp: mn * 640 + (k === 0 ? 40 : 0), level: Math.min(18, 1 + Math.floor(mn / 1.7)), minionsKilled: k % 5 === 4 ? mn : mn * (k === 0 ? 7 : 6.5), jungleMinionsKilled: k % 5 === 1 ? mn * 4 : 0, position: posOf(k, mn) };
+        }
+        frames.push({ timestamp: mn * 60000, participantFrames: pf, events: ev.filter((e) => Math.floor(e.timestamp / 60000) === mn) });
+      }
+      return this.send(res, 200, { frameInterval: 60000, frames });
+    }
     /* Données de jeu d'un champion (type de dégâts officiel), fournies par la fenêtre du simulateur */
     mm = url.match(/^\/lol-game-data\/assets\/v1\/champions\/(\d+)\.json$/);
     if (m === 'GET' && mm) { const t = (S.damage || {})[mm[1]]; return t ? this.send(res, 200, { id: +mm[1], tacticalInfo: { damageType: t } }) : this.send(res, 404, {}); }

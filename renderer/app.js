@@ -2392,9 +2392,9 @@
   /* =====================================================================
      FIN DE PARTIE : toutes les statistiques, en onglets
      ===================================================================== */
-  const POST_TABS = [['resume', '🏁', 'Résumé'], ['equipe', '📈', 'Équipe'], ['moi', '🙋', 'Ma partie'], ['morts', '💀', 'Mes morts'], ['carte', '🗺️', 'Carte'], ['degats', '⚔️', 'Dégâts'], ['or', '🪙', 'Or et farm'], ['vision', '👁️', 'Vision'], ['builds', '🛒', 'Builds'], ['conseils', '💡', 'Conseils']];
+  const POST_TABS = [['debrief', '🎯', 'Débrief'], ['resume', '🏁', 'Résumé'], ['equipe', '📈', 'Équipe'], ['moi', '🙋', 'Ma partie'], ['morts', '💀', 'Mes morts'], ['carte', '🗺️', 'Carte'], ['degats', '⚔️', 'Dégâts'], ['or', '🪙', 'Or et farm'], ['vision', '👁️', 'Vision'], ['builds', '🛒', 'Builds'], ['conseils', '💡', 'Conseils']];
   const k1 = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(n || 0)));
-  function curveSvg(vals, { title = '', unit = 'po' } = {}) {
+  function curveSvg(vals, { title = '', unit = 'po', bands = [], dots = [] } = {}) {
     if (!vals || vals.length < 2) return '<p class="muted small">Courbe indisponible.</p>';
     const W = 640, H = 170, P = 26;
     const max = Math.max(1000, ...vals.map((v) => Math.abs(v)));
@@ -2405,7 +2405,68 @@
       <defs><clipPath id="cup"><rect x="0" y="0" width="${W}" height="${H / 2}"/></clipPath><clipPath id="cdn"><rect x="0" y="${H / 2}" width="${W}" height="${H / 2}"/></clipPath></defs>
       ${ticks.join('')}<line x1="${P}" x2="${W - P}" y1="${H / 2}" y2="${H / 2}" class="zero"/>
       <polygon points="${x(0)},${H / 2} ${pts} ${x(vals.length - 1)},${H / 2}" class="aup" clip-path="url(#cup)"/><polygon points="${x(0)},${H / 2} ${pts} ${x(vals.length - 1)},${H / 2}" class="adn" clip-path="url(#cdn)"/>
-      <polyline points="${pts}" class="ln"/><text x="${P}" y="12" class="tk">+${k1(max)} ${unit}</text><text x="${P}" y="${H - 16}" class="tk">−${k1(max)} ${unit}</text></svg></figure>`;
+      <polyline points="${pts}" class="ln"/>${bands.map((b) => `<rect x="${x(b.from).toFixed(1)}" y="4" width="${Math.max(3, x(b.to) - x(b.from)).toFixed(1)}" height="${H - 18}" class="band ${b.cls || ''}"><title>${esc(b.label || '')}</title></rect>${b.tag ? `<text x="${((x(b.from) + x(b.to)) / 2).toFixed(1)}" y="13" class="tk mid bt">${esc(b.tag)}</text>` : ''}`).join('')}${dots.map((d) => `<circle cx="${x(d.m).toFixed(1)}" cy="${y(d.v).toFixed(1)}" r="4.5" class="dot ${d.cls || ''}"><title>${esc(d.label || '')}</title></circle>`).join('')}<text x="${P}" y="12" class="tk">+${k1(max)} ${unit}</text><text x="${P}" y="${H - 16}" class="tk">−${k1(max)} ${unit}</text></svg></figure>`;
+  }
+  /* ---------- Débrief de partie (renderer/debrief.js : calcul déterministe, texte par modèles de phrases) ---------- */
+  const CAT_FR = { laning: 'Phase de lane', combats: 'Combats', survie: 'Survie', revenus: 'Revenus', vision: 'Vision', objectifs: 'Objectifs' };
+  function debriefData(P) {
+    const puuid = P.puuid || myPuuid();
+    const mid = P.matchId || (P.match.metadata || {}).matchId || String(P.match.info.gameId);
+    const k = `${mid}:${puuid}:${(S.focusHist || []).length}`;
+    if (R.dbf && R.dbf.k === k) return R.dbf.v;
+    const created = P.match.info.gameCreation || 0;
+    const opts = { champName: (id) => (byKey(id) || {}).name || 'un champion', itemCost: (id) => (((D.items || {})[String(id)] || {}).gold || {}).total || 0 };
+    let v = Debrief.debrief(P.match, P.timeline, puuid, opts);
+    if (!v.error) {
+      S.focusHist = S.focusHist || [];
+      /* Piste donnée à la partie précédente : vérifiée sur celle-ci */
+      const prev = S.focusHist.filter((f) => f.created < created && f.matchId !== mid).sort((a, b) => b.created - a.created)[0];
+      if (prev && (prev.checkedOn == null || prev.checkedOn === mid)) { prev.respected = Debrief.checkFocus(prev, v); prev.checkedOn = mid; }
+      if (prev && prev.checkedOn === mid) v = Debrief.debrief(P.match, P.timeline, puuid, Object.assign({ previousFocus: { action: prev.action, metric: prev.metric, respected: prev.respected } }, opts));
+      const old = S.focusHist.find((f) => f.matchId === mid);
+      const entry = { matchId: mid, created, champ: v.F.player.championId, tag: v.focus.tag, action: v.focus.action, metric: v.focus.metric, params: v.focus.params, respected: old ? old.respected : null, checkedOn: old ? old.checkedOn : null };
+      S.focusHist = S.focusHist.filter((f) => f.matchId !== mid).concat([entry]).sort((a, b) => b.created - a.created).slice(0, 40);
+      save();
+    }
+    R.dbf = { k: `${mid}:${puuid}:${(S.focusHist || []).length}`, v };
+    return v;
+  }
+  function debriefTab(P) {
+    if (!window.Debrief) return '<div class="card"><p class="muted">Module de débrief indisponible.</p></div>';
+    let v;
+    try { v = debriefData(P); } catch (e) { console.error('débrief', e); return `<div class="card"><p class="muted">Le débrief n'a pas pu être calculé pour cette partie (${esc(e.message)}).</p></div>`; }
+    if (v.error) return `<div class="card"><h2>🎯 Débrief</h2><p class="muted">${esc(v.message)}</p></div>`;
+    const T = v.text, K = v.moments.key, Gr = v.grades, F = v.F;
+    const pos = v.moments.mode === 'positive';
+    let h = `<div class="card dbf-hero ${pos ? 'pos' : 'neg'}"><div class="row sp"><h2 style="margin:0">${pos ? '✨' : '🎯'} ${esc(T.titre)}</h2>${Gr.global ? `<span class="grade big g${Gr.global.grade}" title="Note globale ${Gr.global.score}/100">${Gr.global.grade}</span>` : ''}</div>
+      ${T.momentCle ? `<p>${esc(T.momentCle.resume)}</p>` : ''}
+      <div class="grades">${Object.keys(CAT_FR).map((c) => Gr[c] ? `<div class="gcell" title="${Gr[c].score}/100"><span class="grade g${Gr[c].grade}">${Gr[c].grade}</span><span class="small">${CAT_FR[c]}</span></div>` : '').join('')}</div></div>`;
+    h += '<div class="cols"><div>';
+    if (T.momentCle) {
+      h += `<div class="card"><div class="row sp"><h2 style="margin:0">⏱️ Moment clé</h2><span class="pill on">${esc(K ? Debrief.mmss(K.start) + ' → ' + Debrief.mmss(K.end) : T.momentCle.horodatage)}</span></div>
+        <h3>Faits observés</h3><ul class="dbf-facts">${T.momentCle.faits.map((f) => `<li>${esc(f)}</li>`).join('') || '<li class="muted">Pas d\'événement marquant enregistré.</li>'}</ul>
+        ${T.momentCle.estimations.length ? `<h3>Estimations</h3><ul class="dbf-est">${T.momentCle.estimations.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+        ${T.coutErreur ? `<p class="dbf-cost"><b>${pos ? 'Ce que ça a rapporté' : 'Coût de l\'erreur'} :</b> ${esc(T.coutErreur)}</p>` : ''}</div>`;
+    }
+    const H = v.summary.history;
+    h += `<div class="card gold dbf-focus"><h2>🎯 À tester à ta prochaine partie</h2><p><b>${esc(T.pisteATester.action)}</b></p><p class="small">✔️ Critère de réussite : ${esc(T.pisteATester.critereDeReussite)}</p>
+      ${H && T.suiviPiste ? `<p class="small dbf-prev">${H.previousFocusRespected ? '✅' : '❌'} ${esc(T.suiviPiste)} <span class="muted">(critère : ${esc(H.previousMetric)})</span></p>` : ''}</div>`;
+    if (T.pointsPositifs.length) h += `<div class="card"><h2>👍 Points positifs</h2><ul>${T.pointsPositifs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    h += '</div><div>';
+    const minOf = (t) => t / 60;
+    const bands = (K ? [{ from: minOf(K.start), to: minOf(K.end), cls: pos ? 'pos' : 'neg', label: 'Moment clé', tag: 'Moment clé' }] : [])
+      .concat(v.moments.secondary.map((w) => ({ from: minOf(w.start), to: minOf(w.end), cls: 'sec', label: 'Moment secondaire' })));
+    const dots = v.deaths.map((d) => ({ m: minOf(d.t), v: F._at(F.series.teamGoldDiff, d.t), cls: 'death', label: `Ta mort à ${Debrief.mmss(d.t)}` }));
+    h += `<div class="card">${curveSvg(F.series.teamGoldDiff, { title: 'Écart d\'or entre les équipes · zone colorée = moment clé · points rouges = tes morts', bands, dots })}
+      ${v.summary.secondaryMoments.length ? `<h3>Autres moments</h3><ul class="small">${v.summary.secondaryMoments.map((m) => `<li><b>${esc(m.t)}</b> · ${esc(m.summary)}</li>`).join('')}</ul>` : ''}</div>`;
+    if (v.deaths.length) {
+      h += `<div class="card"><h2>💀 Tes morts</h2><div class="dbf-deaths">${v.deaths.map((d) => `<div class="drow"><b>${Debrief.mmss(d.t)}</b><span class="small muted">${esc(Debrief.ZONE_FR[d.zone] || '')}</span><span class="dtags">${d.tags.map((t) => `<span class="ptag ${t === 'good_trade' ? 'pos' : 'neg'}">${esc(Debrief.TAG_FR[t] || t)}</span>`).join('') || '<span class="small muted">—</span>'}</span><span class="sev" title="Gravité estimée sur 100" style="--s:${d.severity}%"></span></div>`).join('')}</div>
+        <p class="muted small">Barre = gravité estimée (objectif perdu juste après, mort isolée, fin de partie…).</p></div>`;
+    }
+    const hist = (S.focusHist || []).filter((f) => f.checkedOn).slice(0, 6);
+    if (hist.length) h += `<div class="card"><h2>📈 Suivi de tes pistes</h2><ul class="small">${hist.map((f) => `<li>${f.respected === true ? '✅' : f.respected === false ? '❌' : '•'} ${esc(f.metric)} <span class="muted">(${esc((byKey(f.champ) || {}).name || '')})</span></li>`).join('')}</ul></div>`;
+    h += `<p class="muted small">ℹ️ ${esc(T.limites)}</p></div></div>`;
+    return h;
   }
   /* ---------- Graphiques de fin de partie (SVG, sans bibliothèque) ---------- */
   const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
@@ -2491,7 +2552,7 @@
     const puuid = G.me ? G.me.puuid : '';
     wantInfo(G.teams.flatMap((t) => t.players.map((p) => p.puuid)));
     const me = G.me, us = G.teams[0], them = G.teams[1];
-    const tab = POST_TABS.some((t) => t[0] === S.postTab) ? S.postTab : 'resume';
+    const tab = POST_TABS.some((t) => t[0] === S.postTab) ? S.postTab : 'debrief';
     const meC = me ? byKey(me.championId) : null;
     let h = `<div class="post-hero ${us.win ? 'win' : 'loss'}" style="${meC ? `background-image:url('${Dd.img.splash(meC.id)}')` : ''}"><div>
       <h1>${us.win ? '🏆 Victoire' : '💀 Défaite'}</h1><p>${esc(QUEUE[G.queue] || 'Partie')} · ${fmt(G.dur)}${me ? ` · ${esc(meC ? meC.name : me.championName)} ${me.kills}/${me.deaths}/${me.assists}` : ''}</p>
@@ -2500,7 +2561,9 @@
     const name = (p) => { const c = byKey(p.championId); return `<div class="pp">${cIcon(c, 'ico sm')}<div class="grow"><b class="ell">${esc(c ? c.name : p.championName)}</b><span class="small pmeta"><span class="muted ell">${esc(p.name)}</span>${rankTag(p.puuid)}</span></div></div>`; };
     const teamBlock = (t, i, cols, cells) => `<div class="pteam ${i ? 'them' : 'us'}"><div class="pth"><b>${i ? '🟥 Adversaires' : '🟦 Mon équipe'}</b> <span class="tag ${t.win ? 'gold' : ''}">${t.win ? 'Victoire' : 'Défaite'}</span></div>
       <div class="ptable" style="--cols:${cols}">${t.players.map((p) => `<div class="prow2 ${p.puuid === puuid ? 'me' : ''}">${name(p)}${cells(p, t)}</div>`).join('')}</div></div>`;
-    if (tab === 'conseils') {
+    if (tab === 'debrief') {
+      h += debriefTab(P);
+    } else if (tab === 'conseils') {
       h += adviceTab(P.match.info.gameId);
     } else if (tab === 'resume') {
       const obj = (k) => [us.objectives[k] ? us.objectives[k].kills : 0, them.objectives[k] ? them.objectives[k].kills : 0];
@@ -2881,7 +2944,7 @@
         }).catch((e) => toast('❌ ' + e.message)).finally(() => render(true));
         break;
       }
-      case 'openMatch': toast('Chargement de la partie…'); NB.postgame.load(v, myPuuid()).then((d) => { R.post = d; S.mode = 'game'; S.postTab = 'resume'; render(); }).catch((e) => toast('❌ ' + e.message)); break;
+      case 'openMatch': toast('Chargement de la partie…'); NB.postgame.load(v, myPuuid()).then((d) => { R.post = d; S.mode = 'game'; S.postTab = 'debrief'; render(); }).catch((e) => toast('❌ ' + e.message)); break;
       case 'voiceTest': speak('Le Nashor est disponible. Tu as assez d\'or pour Lame d\'infini.'); break;
       case 'voiceRate': S.opt.voiceRate = +v; render(true); speak('Vitesse de la voix.'); break;
       case 'voiceVol': S.opt.voiceVol = +v; render(true); speak('Volume.'); break;
@@ -3078,7 +3141,7 @@
     NB.postgame.on((d) => {
       const fresh = !R.post || R.post.at !== d.at;
       R.post = d;
-      if (fresh && !d.old && R.cfg && R.cfg.autoMode !== false && !R.live) { S.mode = 'game'; S.postTab = 'resume'; }
+      if (fresh && !d.old && R.cfg && R.cfg.autoMode !== false && !R.live) { S.mode = 'game'; S.postTab = 'debrief'; }
       if (!busy()) render(true);
     });
     NB.postgame.get().then((d) => { if (d) { R.post = d; if (S.mode === 'game') render(true); } }).catch(() => {});
