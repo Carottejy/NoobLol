@@ -1,6 +1,9 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.26.0';
+var APP_VERSION = '3.26.1';
 var APP_RELEASES = [
+  { v: '3.26.1', date: '2026-12-11', notes: [
+    'Réglages → Noob LOL : mention légale officielle de Riot Games ajoutée en anglais (à côté de la version française), et sources des données mises à jour.',
+  ]},
   { v: '3.26.0', date: '2026-12-11', notes: [
     'Étiquettes de joueurs plus variées et plus ciblées, dans l\'esprit de Porofessor : OTP, <3 (champion préféré), 1ère partie, Peu joué avec, Excellent / Mauvais avec, Hors de son rôle, Spécialiste du poste, Victorieux, En mauvaise passe, Laner ou Jungler agressif, Laner passif, Invader, Bon CSer, Split pusher, Destructeur de tours, Roam beaucoup, Gros dégâts, Millionnaire, Beaucoup de contrôles, Chasseur d\'objectifs, Pentakill récent…',
     'Le style de jeu est calculé sur les parties du joueur à son poste actuel quand il en a assez. Les étiquettes sont triées par importance (5 par joueur sur les slots). Couleurs : vert = point fort, rouge = point faible, orange = info.',

@@ -2683,10 +2683,11 @@
   function infoCard() {
     return `<div class="card"><h2>ℹ️ Noob LOL</h2><p>Version <b>${esc((R.info && R.info.version) || APP_VERSION)}</b>${D.version ? ` · données du patch <b>${esc(D.version)}</b>` : ''}</p>
       ${updBlock()}
-      <p class="muted small">Données des champions, objets et runes : Data Dragon (Riot Games). Compte et statistiques : API officielle de Riot. En jeu : API officielle « Live Client Data ».</p>
+      <p class="muted small">Données des champions, objets et runes : Data Dragon (Riot Games). Compte, historique et sélection : client League of Legends (API locale officielle). Builds : OP.GG. En jeu : API officielle « Live Client Data ».</p>
       <details class="flat"><summary class="small">📝 Notes de version</summary>${APP_RELEASES.map((r) => `<h3>${esc(r.v)} <span class="muted small">${esc(r.date)}</span></h3><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}</details>
       <div class="row" style="margin-top:8px"><button class="btn ghost small" data-act="reloadData">🔄 Recharger les données Riot</button>${NB && NB.sim ? '<button class="btn ghost small" data-act="simOpen" title="Ouvre une fenêtre qui imite le client LoL et le jeu (sélection, chargement, partie) pour tester Noob LOL sans jouer">🧪 Simulateur de partie</button>' : ''}${NB && NB.openData ? '<button class="btn ghost small" data-act="openData" title="Contient diagnostic-evenements.json : les événements bruts de ta dernière partie">📂 Dossier de l\'appli (diagnostic)</button>' : ''}<button class="btn danger small" data-act="wipe">Effacer favoris et notes (garde mes builds)</button></div>
-      <p class="muted small" style="margin-top:8px">Noob LOL n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ou de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. Riot Games et toutes les propriétés associées sont des marques commerciales ou des marques déposées de Riot Games, Inc.</p></div>`;
+      <p class="muted small" style="margin-top:8px">Noob LOL n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ou de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. Riot Games et toutes les propriétés associées sont des marques commerciales ou des marques déposées de Riot Games, Inc.</p>
+      <p class="muted small" lang="en">Noob LOL isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></div>`;
   }
   function voiceSettings() {
     const vs = frVoices();
