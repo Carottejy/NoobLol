@@ -7,7 +7,7 @@ const on = (ch) => (cb) => { const f = (e, d) => cb(d); ipcRenderer.on(ch, f); r
 contextBridge.exposeInMainWorld('noob', {
   desktop: true,
   info: () => call('app:info'),
-  config: { get: () => call('config:get'), set: (p) => call('config:set', p) },
+  config: { get: () => call('config:get'), set: (p) => call('config:set', p), setKey: (k) => call('config:setKey', k) },
   lcu: { state: () => call('lcu:state'), on: on('lcu'), applyRunes: (p) => call('lcu:applyRunes', p), applySpells: (s) => call('lcu:applySpells', s) },
   live: { state: () => call('live:state'), on: on('live') },
   riot: { profile: (riotId) => call('riot:profile', riotId), history: (riotId) => call('riot:history', riotId) },

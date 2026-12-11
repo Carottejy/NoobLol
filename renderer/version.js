@@ -1,6 +1,9 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.26.1';
+var APP_VERSION = '3.27.0';
 var APP_RELEASES = [
+  { v: '3.27.0', date: '2026-12-11', notes: [
+    'Réglages : champ facultatif « Clé API Riot personnelle ». La clé est vérifiée auprès de Riot, chiffrée par Windows sur ton PC et n\'est envoyée qu\'à Riot. Elle sert de secours quand le client LoL ne donne pas le rang ou les dernières parties d\'un joueur. Un profil masqué reste masqué.',
+  ]},
   { v: '3.26.1', date: '2026-12-11', notes: [
     'Réglages → Noob LOL : mention légale officielle de Riot Games ajoutée en anglais (à côté de la version française), et sources des données mises à jour.',
   ]},

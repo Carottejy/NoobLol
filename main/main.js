@@ -223,6 +223,14 @@ function handlers() {
     if (patch && patch.overlay && ('loading' in patch.overlay || 'enabled' in patch.overlay || 'layout' in patch.overlay)) setLoadOverlay(loadovData);
     return out;
   });
+  h('config:setKey', async (key) => {
+    const old = cfg.getApiKey();
+    cfg.setApiKey(key);
+    if (!String(key || '').trim()) return cfg.public();
+    try { await api.status(); } catch (e) { cfg.setApiKey(old); throw new Error(e && (e.status === 401 || e.status === 403) ? 'Clé refusée par Riot (vérifie-la sur developer.riotgames.com).' : 'Riot ne répond pas : ' + (e.message || e)); }
+    infoCache.clear(); recentCache.clear();
+    return cfg.public();
+  });
   h('lcu:state', () => lcu.state);
   h('lcu:applyRunes', (page) => lcu.applyRunes(page));
   h('lcu:applySpells', (spells) => lcu.applySpells(spells));
@@ -429,9 +437,8 @@ function autoUpdate() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   cfg = new Config(app.getPath('userData'), safeStorage);
-  /* La clé API Riot n'est plus utilisée : on efface celle qui aurait été enregistrée par une ancienne version */
-  if (cfg.getApiKey()) cfg.setApiKey('');
-  api = new RiotApi({ getKey: () => '', getPlatform: () => cfg.data.platform });
+  /* Clé API Riot personnelle (facultative) : chiffrée sur ce PC, jamais incluse dans l'appli ni envoyée ailleurs que chez Riot */
+  api = new RiotApi({ getKey: () => cfg.getApiKey(), getPlatform: () => cfg.data.platform });
   const dbFile = path.join(app.getPath('userData'), 'stats.sqlite');
   db = await StatsDb.open(dbFile);
   /* Nouvelle version : remplace la base locale par les statistiques fournies si elles sont plus complètes */

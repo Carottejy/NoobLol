@@ -2648,6 +2648,10 @@
     const c = R.cfg || {};
     const plats = (R.info && R.info.platforms) || {};
     let h = '<h1>⚙️ Réglages</h1><div class="cols"><div>';
+    h += `<div class="card"><h2>🔑 Clé API Riot personnelle <span class="muted small">(facultative)</span></h2>
+      <p class="muted small">Sert seulement de secours quand le client LoL ne donne pas le rang ou les dernières parties d'un joueur. Elle est chiffrée par Windows sur ce PC et n'est envoyée qu'à Riot. Ne la partage pas : elle est liée à ton compte développeur.</p>
+      <div class="row"><input type="password" id="apiKey" class="grow" placeholder="${c.hasApiKey ? '•••••••• (clé enregistrée)' : 'RGAPI-…'}" autocomplete="off"><button class="btn small" data-act="saveKey">Enregistrer</button>${c.hasApiKey ? '<button class="btn ghost small" data-act="delKey">Supprimer</button>' : ''}</div>
+      ${R.keyMsg ? `<p class="small">${esc(R.keyMsg)}</p>` : ''}</div>`;
     h += `<div class="card"><h2>👤 Mon compte</h2>
       <label>Serveur</label><select data-cfg="platform">${Object.keys(plats).map((p) => `<option value="${p}" ${c.platform === p ? 'selected' : ''}>${esc(plats[p])}</option>`).join('')}</select>
       <label style="margin-top:8px">Dossier de League of Legends</label><input type="text" data-cfg="lolPath" value="${esc(c.lolPath)}">
@@ -2921,6 +2925,14 @@
       }
       case 'opt': S.opt[v] = !S.opt[v]; if (v === 'voice' && S.opt.voice) speak('Annonces vocales activées.'); render(true); break;
       /* Réglages */
+      case 'saveKey': case 'delKey': {
+        const k = a === 'delKey' ? '' : ((document.getElementById('apiKey') || {}).value || '').trim();
+        if (a === 'saveKey' && !/^RGAPI-[0-9a-f-]{36}$/i.test(k)) { R.keyMsg = '❌ Format attendu : RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'; render(true); break; }
+        R.keyMsg = k ? 'Vérification auprès de Riot…' : ''; render(true);
+        NB.config.setKey(k).then((c) => { R.cfg = c; R.keyMsg = k ? '✅ Clé valide et enregistrée.' : 'Clé supprimée.'; })
+          .catch((e) => { R.keyMsg = '❌ ' + String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); }).finally(() => render(true));
+        break;
+      }
       case 'cfgToggle': cfgSet({ [v]: !(R.cfg || {})[v] }); break;
       case 'miniEmbed': S.opt.miniEmbed = !S.opt.miniEmbed; MM.err = ''; render(true); break;
       case 'miniRetry': MM.err = ''; mmStop(); render(true); break;
