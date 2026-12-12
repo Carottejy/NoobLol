@@ -886,3 +886,6 @@ body[data-mode=select] .topbar { max-width: none; }
 .curve .band { fill: rgba(255,255,255,.06); } .curve .band.neg { fill: rgba(232,96,106,.22); } .curve .band.pos { fill: rgba(95,209,138,.22); } .curve .band.sec { fill: rgba(240,170,70,.13); }
 .curve .tk.bt { fill: var(--text); font-weight: 700; }
 .curve .dot.death { fill: #e8606a; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+
+.card.dim { opacity: .55; }
+.gm-strip .chip.small { font-size: .75rem; padding: 2px 8px; }

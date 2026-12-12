@@ -1,6 +1,10 @@
 /* Numéro de version + notes de version (affichés dans Réglages). Le numéro « officiel » de l'appli PC est celui de package.json. */
-var APP_VERSION = '3.28.0';
+var APP_VERSION = '3.29.0';
 var APP_RELEASES = [
+  { v: '3.29.0', date: '2026-12-12', notes: [
+    'Réglages : interrupteur général « 🖥️ Incrustations par-dessus le jeu » pour activer ou désactiver d\'un coup tous les encarts affichés sur League of Legends (Mon build, Ma progression, écran de chargement). Chaque encart garde aussi son propre réglage.',
+    'Onglet En jeu : bouton « 🖥️ Incrustations » à côté du chrono pour les masquer ou les réafficher pendant la partie.',
+  ]},
   { v: '3.28.0', date: '2026-12-11', notes: [
     'Nouveau : onglet « 🎯 Débrief » en fin de partie, aussi pour les parties passées ouvertes depuis Mon compte (Faille de l\'invocateur, parties de plus de 5 min). Tout est calculé par l\'appli à partir de la chronologie de la partie, sans IA et sans site tiers.',
     'Le moment clé (fenêtre de 90 s où la partie a le plus basculé et où tu étais impliqué), avec les faits observés séparés des estimations, et le coût de l\'erreur : écart d\'or avant/après, objectifs et tours perdus dans les 90 s. En victoire sans moment négatif : ce qui a marché.',

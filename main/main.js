@@ -95,7 +95,7 @@ function overlayBounds() {
 }
 function setOverlay(data) {
   overlayData = data || null;
-  const want = !!(overlayData && cfg.data.overlay.enabled);
+  const want = !!(overlayData && cfg.data.overlay.enabled && cfg.data.overlay.build !== false);
   if (!want) { if (overlay && !overlay.isDestroyed() && overlay.isVisible()) overlay.hide(); return; }
   if (!overlay || overlay.isDestroyed()) {
     overlay = new BrowserWindow(Object.assign(overlayBounds(), {
@@ -219,7 +219,8 @@ function handlers() {
     const out = cfg.set(patch);
     if (mini && patch && patch.minimap) miniConfig().then((c) => mini && mini.webContents.send('minimap:config', c));
     if (patch && patch.minimap && 'alwaysOnTop' in patch.minimap && mini) mini.setAlwaysOnTop(!!patch.minimap.alwaysOnTop);
-    if (patch && patch.overlay && 'enabled' in patch.overlay) setOverlay(overlayData);
+    if (patch && patch.overlay && ('enabled' in patch.overlay || 'build' in patch.overlay)) setOverlay(overlayData);
+    if (patch && patch.overlay && ('enabled' in patch.overlay || 'prog' in patch.overlay)) setProgOverlay(progovData);
     if (patch && patch.overlay && ('loading' in patch.overlay || 'enabled' in patch.overlay || 'layout' in patch.overlay)) setLoadOverlay(loadovData);
     return out;
   });

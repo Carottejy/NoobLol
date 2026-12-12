@@ -2225,7 +2225,8 @@
     const players = L ? playersPanel(L) : `<div class="card players"><h2>👥 Joueurs</h2><p class="muted idle">${NB ? 'Aucune partie en cours. Dès que la partie démarre, Noob LOL bascule ici tout seul et affiche les 10 joueurs avec leur rang, leur niveau, leurs kills, morts, assistances, objets et leur profil AD / AP. À la fin de la partie, toutes les statistiques s\'affichent ici.' : 'Disponible dans l\'application PC pendant une partie.'}</p></div>`;
     if (!L) return `<div class="gm nomap"><div class="gm-side">${players}${objectivesCard(L)}</div></div>`;
     const me = L.me && L.me.stats ? L.me : null; const c = me ? D.champs[me.champ] : null;
-    const strip = `<div class="card gm-strip"><span class="clock">${fmt(L.time)}</span>${me ? `<div class="gm-me">${cIcon(c, 'ico')}<div class="grow"><b>${esc(c ? c.name : '')} · niv. ${me.level}</b><span class="muted small">❤️ ${me.stats.hp}/${me.stats.maxHp} · ⚔️ ${me.stats.ad} · 🔮 ${me.stats.ap} · 🛡️ ${me.stats.armor}/${me.stats.mr} · 👟 ${me.stats.ms}</span></div><span class="gold-big">${nf(me.gold)} 🪙</span></div>` : ''}</div>`;
+    const ovOn = ((R.cfg || {}).overlay || {}).enabled !== false;
+    const strip = `<div class="card gm-strip"><span class="clock">${fmt(L.time)}</span><button class="chip small ${ovOn ? 'on' : ''}" data-act="ovToggle" title="Afficher ou masquer les encarts par-dessus le jeu">🖥️ Incrustations ${ovOn ? 'activées' : 'masquées'}</button>${me ? `<div class="gm-me">${cIcon(c, 'ico')}<div class="grow"><b>${esc(c ? c.name : '')} · niv. ${me.level}</b><span class="muted small">❤️ ${me.stats.hp}/${me.stats.maxHp} · ⚔️ ${me.stats.ad} · 🔮 ${me.stats.ap} · 🛡️ ${me.stats.armor}/${me.stats.mr} · 👟 ${me.stats.ms}</span></div><span class="gold-big">${nf(me.gold)} 🪙</span></div>` : ''}</div>`;
     const journal = S.game.log.length ? `<div class="card journal"><h2>📜 Journal</h2><div class="log">${S.game.log.slice(0, 8).map((l) => `<div class="small ell" title="${esc(l.txt)}"><span class="muted">${fmt(l.t)}</span> ${esc(l.txt)}</div>`).join('')}</div></div>` : '';
     const left = gameTipsCards(L);
     const right = objectivesCard(L, true) + buildCard(L) + skillCard(L) + journal;
@@ -2803,14 +2804,18 @@
       <div class="row"><button class="btn small" data-act="miniSaveCrop">Enregistrer la zone</button><span class="muted small">Glisse sur l'image pour tracer la zone.</span></div>`;
     h += `<div class="row" style="margin-top:10px"><button class="btn ${R.miniOpen ? 'danger' : 'hex'}" data-act="${R.miniOpen ? 'miniClose' : 'miniOpen'}">🗺️ ${R.miniOpen ? 'Fermer la mini-carte' : 'Ouvrir la mini-carte'}</button></div></div>`;
     const ov = c.overlay || { enabled: true };
-    h += `<div class="card"><h2>⭐ Encart « Mon build » par-dessus le jeu</h2>
+    const allOn = ov.enabled !== false;
+    h += `<div class="card ${allOn ? 'gold' : ''}"><h2>🖥️ Incrustations par-dessus le jeu</h2>
+      <p class="muted small">Interrupteur général des encarts affichés par-dessus League of Legends : « Mon build », « Ma progression » et les infos de l'écran de chargement. Désactivé, plus rien ne s'affiche sur le jeu ; l'appli continue de tout montrer dans sa propre fenêtre. Raccourci : bouton « 🖥️ Incrustations » dans l'onglet En jeu.</p>
+      <div class="row"><button class="chip ${allOn ? 'on' : ''}" data-act="ovToggle">${allOn ? '✅ Incrustations activées' : '⛔ Incrustations désactivées'}</button></div></div>`;
+    h += `<div class="card ${allOn ? '' : 'dim'}"><h2>⭐ Encart « Mon build » par-dessus le jeu</h2>
       <p class="muted small">Quand tu suis un de tes builds d'objets (choisi pendant la sélection), un petit encart s'affiche en bas de l'écran du jeu, entre tes compétences et la mini-carte : prochain objet, or manquant et objets déjà achetés. <b>Glisse-le à la souris</b> pour le déplacer (c'est la seule action possible dessus), sa position est retenue. Il faut que League of Legends soit en mode <b>« Fenêtré sans bordure »</b>.</p>
-      <div class="row"><button class="chip ${ov.enabled !== false ? 'on' : ''}" data-act="ovToggle">${ov.enabled !== false ? '✅ Activé' : 'Désactivé'}</button><button class="btn ghost small" data-act="ovReset">Remettre à sa place</button></div>
+      <div class="row"><button class="chip ${ov.build !== false ? 'on' : ''}" data-act="ovBuildToggle">${ov.build !== false ? '✅ Activé' : 'Désactivé'}</button><button class="btn ghost small" data-act="ovReset">Remettre à sa place</button></div>
       <p class="muted small" style="margin-top:8px">Pendant l'écran de chargement, Noob LOL affiche aussi par-dessus le jeu le rang, le niveau, les victoires et le KDA moyen des 10 dernières parties de chaque joueur, et le type de dégâts de son champion.</p>
       <div class="row"><button class="chip ${ov.loading !== false ? 'on' : ''}" data-act="ovLoadToggle">${ov.loading !== false ? '✅ Infos sur l\'écran de chargement' : 'Infos sur l\'écran de chargement : désactivées'}</button></div>
       ${layoutSettings(ov)}</div>`;
     const pv = ov.prog || {};
-    h += `<div class="card"><h2>📈 Encart « Ma progression » par-dessus le jeu</h2>
+    h += `<div class="card ${allOn ? '' : 'dim'}"><h2>📈 Encart « Ma progression » par-dessus le jeu</h2>
       <p class="muted small">Pendant la partie, un petit encart montre où tu en es par rapport à ton objectif de rang (<b>${esc(TIER[targetTier()] || '')}</b>, réglable dans Ma progression) à la minute où tu es : CS/min, or gagné, score de vision, participation aux kills, morts et KDA. Vert = objectif atteint, orange = presque, rouge = en retard. Il s'affiche sur le côté gauche de l'écran ; glisse-le pour le déplacer (sa position est retenue).</p>
       <div class="row"><button class="chip ${pv.enabled !== false ? 'on' : ''}" data-act="pvToggle">${pv.enabled !== false ? '✅ Activé' : 'Désactivé'}</button><button class="btn ghost small" data-act="pvReset">Remettre à sa place</button></div>
       <p class="muted small" style="margin-top:8px">Indicateurs affichés :</p>
@@ -2916,6 +2921,7 @@
       case 'edRm': { const d = S.ed.draft, sec = el.dataset.sec, i = +el.dataset.i; if (sec === 'boots') d.boots = 0; else d[sec].splice(i, 1); render(true); break; }
       case 'edMv': { const L2 = S.ed.draft[el.dataset.sec], i = +el.dataset.i; if (i > 0) [L2[i - 1], L2[i]] = [L2[i], L2[i - 1]]; render(true); break; }
       case 'selItemBuild': S.selItems[el.dataset.champ] = v; R.ovKey = ''; save(); render(true); break;
+      case 'ovBuildToggle': { const on = ((R.cfg || {}).overlay || {}).build === false; NB.config.set({ overlay: { build: on } }).then((c) => { R.cfg = c; R.ovKey = ''; render(true); }).catch(() => {}); break; }
       case 'ovToggle': { const on = !(((R.cfg || {}).overlay || {}).enabled !== false); NB.config.set({ overlay: { enabled: on } }).then((c) => { R.cfg = c; R.ovKey = ''; render(true); }).catch(() => {}); break; }
       case 'layReset': R.layDraft = null; NB.config.set({ overlay: { layout: Object.assign({}, LAY_DEF) } }).then((c) => { R.cfg = c; render(true); layPreview(); }).catch(() => {}); break;
       case 'layPreview': layPreview(); break;
