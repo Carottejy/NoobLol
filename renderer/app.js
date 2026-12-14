@@ -907,7 +907,7 @@
     const M = { r: '<!--SEC:runes-->', i: '<!--SEC:items-->', x: '<!--SEC:extra-->' };
     const head = cut('', [M.r, M.i, M.x]), runes = cut(M.r, [M.i, M.x]), items = cut(M.i, [M.x]), extra = cut(M.x, []);
     const ph = (t) => `<div class="card"><p class="muted small">${t}</p></div>`;
-    const runesCol = myBuildsSelect(sd, 'runes') + (runes || ph('Les pages de runes conseillées apparaîtront ici (OP.GG).'));
+    const runesCol = myBuildsSelect(sd, 'runes') + (runes || ph('Les pages de runes conseillées apparaîtront ici (statistiques classées).'));
     const itemsCol = `<div class="card scolh"><h2>🛒 Objets</h2><p class="small muted" style="margin:0">Choisis le build d'objets à suivre : il s'affiche dans « En jeu » et dans l'encart par-dessus le jeu.</p></div>` + myBuildsSelect(sd, 'items') + (items || ph('Les objets conseillés apparaîtront ici.'));
     return h + `<div class="sel3"><div class="scol">${leftTop}${head}${leftTips}${sug}${extra}</div><div class="scol">${runesCol}</div><div class="scol">${itemsCol}</div></div>`;
   }
@@ -954,19 +954,19 @@
     const nsmHtml = nsmOn() ? nsmCard(c, role, (sd.enemies || []).map(byKey).filter(Boolean), oc) : '';
     const A = baseA(c, role, opp, sd.enemies);
     const mu = A && A.src === 'opgg' ? (A.muGames ? { games: A.muGames, wins: A.muWins } : null) : opp ? cached(`mu:${c.key}:${opp}:${role}`, () => NB.stats.matchup(+c.key, opp, role, 30)) : null;
-    if (mu && mu.games) h += `<p class="tip" style="margin-top:8px">Contre <b>${esc(oc.name)}</b> : <b class="${mu.wins / mu.games >= 0.5 ? 'pos' : 'neg'}">${pct(mu.wins, mu.games)}</b> de victoires sur ${nf(mu.games)} parties ${A && A.src === 'opgg' ? 'OP.GG' : 'analysées'}.${A && A.laneAdv ? ` Phase de lane ${ADV_FR(A, c, oc)}.` : ''}</p>`;
-    if (A && A.tip) h += `<details class="flat"><summary class="small">💬 Conseil OP.GG pour ce match-up (en anglais)</summary><p class="small">${esc(A.tip)}</p></details>`;
+    if (mu && mu.games) h += `<p class="tip" style="margin-top:8px">Contre <b>${esc(oc.name)}</b> : <b class="${mu.wins / mu.games >= 0.5 ? 'pos' : 'neg'}">${pct(mu.wins, mu.games)}</b> de victoires sur ${nf(mu.games)} parties ${A && A.src === 'opgg' ? 'classées' : 'analysées'}.${A && A.laneAdv ? ` Phase de lane ${ADV_FR(A, c, oc)}.` : ''}</p>`;
+    if (A && A.tip) h += `<details class="flat"><summary class="small">💬 Conseil pour ce match-up (en anglais)</summary><p class="small">${esc(A.tip)}</p></details>`;
     const nsmRun = nsmOn() ? nsmRunePages(c, role, (sd.enemies || []).map(byKey).filter(Boolean), !!(NB && sd.live)) : null;
     if (nsmRun) R.selPages = nsmRun.pages;
-    if (A === undefined) return h + '<div class="loader small">Récupération des builds OP.GG…</div></div>' + (nsmRun ? '<!--SEC:runes-->' + nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
+    if (A === undefined) return h + '<div class="loader small">Récupération des builds…</div></div>' + (nsmRun ? '<!--SEC:runes-->' + nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
     if (!A && nsmHtml) return h + '</div><!--SEC:runes-->' + (nsmRun ? nsmRun.html : '') + '<!--SEC:items-->' + nsmHtml;
-    if (!A) return h + `<p class="muted small">OP.GG ne répond pas (connexion ?) et il n'y a pas encore de parties analysées pour ${esc(c.name)} en ${ROLE_NAME[role]}. Les runes « recommandées » du client sont un bon choix.</p></div>`;
+    if (!A) return h + `<p class="muted small">Les statistiques en ligne ne répondent pas (connexion ?) et il n'y a pas encore de parties analysées pour ${esc(c.name)} en ${ROLE_NAME[role]}. Les runes « recommandées » du client sont un bon choix.</p></div>`;
     const og = A.src === 'opgg';
-    h += `<div class="kpis"><div><b>${pct(A.wins, A.games)}</b><span>victoires</span></div><div><b>${nf(A.games)}</b><span>${og ? 'parties OP.GG' : 'parties analysées'}</span></div><div><b>${oc ? nf(og ? A.muGames : A.vsGames) : '—'}</b><span>${oc ? 'contre ' + esc(oc.name) : 'adversaire inconnu'}</span></div></div>
-      <p class="muted small" style="margin:4px 0 0">${og ? `📊 Source : OP.GG, parties classées${A.vs ? `, builds du match-up contre ${esc(oc.name)}` : A.thinMu && oc ? `, build général (trop peu de parties contre ${esc(oc.name)} pour un build dédié)` : ', toutes lanes adverses confondues'}.` : '📊 Source : parties analysées par le collecteur (OP.GG injoignable).'}</p></div>`;
+    h += `<div class="kpis"><div><b>${pct(A.wins, A.games)}</b><span>victoires</span></div><div><b>${nf(A.games)}</b><span>${og ? 'parties classées' : 'parties analysées'}</span></div><div><b>${oc ? nf(og ? A.muGames : A.vsGames) : '—'}</b><span>${oc ? 'contre ' + esc(oc.name) : 'adversaire inconnu'}</span></div></div>
+      <p class="muted small" style="margin:4px 0 0">${og ? `📊 Source : statistiques des parties classées${A.vs ? `, builds du match-up contre ${esc(oc.name)}` : A.thinMu && oc ? `, build général (trop peu de parties contre ${esc(oc.name)} pour un build dédié)` : ', toutes lanes adverses confondues'}.` : '📊 Source : parties analysées par le collecteur (statistiques en ligne injoignables).'}</p></div>`;
 
     /* Runes */
-    const ctx = (vs, n) => (og ? `<span class="tag ${A.vs ? 'gold' : ''}">OP.GG${A.vs ? ' · contre ' + esc(oc.name) : ''}</span>` : oc ? (vs ? `<span class="tag gold">contre ${esc(oc.name)} · ${n} parties</span>` : `<span class="tag">général · seulement ${A.vsGames} partie${A.vsGames > 1 ? 's' : ''} contre ${esc(oc.name)}</span>`) : '<span class="tag">général</span>');
+    const ctx = (vs, n) => (og ? `<span class="tag ${A.vs ? 'gold' : ''}">${A.vs ? 'contre ' + esc(oc.name) : 'tous match-ups'}</span>` : oc ? (vs ? `<span class="tag gold">contre ${esc(oc.name)} · ${n} parties</span>` : `<span class="tag">général · seulement ${A.vsGames} partie${A.vsGames > 1 ? 's' : ''} contre ${esc(oc.name)}</span>`) : '<span class="tag">général</span>');
     if (A.adapted) h = h.replace('</div></div>', '</div></div>') + `<p class="tip adapt">🎯 Runes et objets adaptés ${oc ? `au match-up contre <b>${esc(oc.name)}</b>` : ''}${oc && A.team ? ' et ' : ''}${A.team ? 'à la composition de l\'équipe adverse' : ''}.</p>`;
     h += '<!--SEC:runes-->';
     const canApply = !!(NB && sd.live);
@@ -1014,7 +1014,7 @@
       if (!A.timelineGames) h += '<p class="muted small">Pas d\'objets adaptés disponibles pour ce champion.</p>';
       else if (!sit.length) h += '<p class="small">Composition équilibrée : garde le kit standard.</p>';
       else h += sit.map((x) => `<div class="sit"><div class="small"><b>${esc(x.why)}</b></div>${x.items.length ? `<div class="row">${x.items.map((o) => `<span class="itm" data-act="item" data-val="${o.item}">${itIcon(o.item, 'ico')}<span class="small">${Math.round(o.share * 100)} %</span></span>`).join('')}<span class="small muted">→ à placer en 3e ou 4e objet</span></div>` : `<div class="small muted">Pense à ${esc(x.hint)}.</div>`}</div>`).join('');
-      h += `<p class="muted small" style="margin-top:6px">${og ? '% = part des joueurs OP.GG de ce champion qui construisent cet objet.' : '% = part des joueurs qui le construisent face à des équipes qui ressemblent à celle-ci.'}</p></div>`;
+      h += `<p class="muted small" style="margin-top:6px">${og ? '% = part des joueurs de ce champion qui construisent cet objet.' : '% = part des joueurs qui le construisent face à des équipes qui ressemblent à celle-ci.'}</p></div>`;
     }
     h += '<!--SEC:extra-->';
     const f = needFull(c.id);
@@ -1141,8 +1141,10 @@
   /* Les annonces vocales ne lisent pas les scores (ex. « 2/0/1 ») : on les retire du texte prononcé */
   const noScores = (t) => String(t || '').replace(/\s*\(\s*\d+\s*\/\s*\d+\s*\/\s*\d+\s*\)/g, '').replace(/\s+en\s+\d+\s*\/\s*\d+\s*\/\s*\d+/g, '').replace(/\s*\d+\s*\/\s*\d+\s*\/\s*\d+/g, '')
     .replace(/\(\s*[,;]?\s*\)/g, '').replace(/\(\s*,\s*/g, '(').replace(/\s+([,.:;)])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  /* « 20s », « 20 s » → « 20 secondes » à l'oral (1 s → « 1 seconde ») */
+  const spokenUnits = (t) => String(t || '').replace(/(\d+(?:[.,]\d+)?)\s?s(?![\p{L}\d])/gu, (m, n) => `${n} seconde${parseFloat(n.replace(',', '.')) < 2 ? '' : 's'}`);
   function speak(text, key) {
-    text = noScores(text);
+    text = spokenUnits(noScores(text));
     if (!S.opt.voice || !window.speechSynthesis) return;
     if (key) { if (Voice.said.has(key)) return; Voice.said.add(key); }
     /* Jamais deux fois la même annonce en 30 s, ni deux fois dans la file d'attente (les chiffres qui changent ne comptent pas) */
@@ -1345,7 +1347,7 @@
     }
     if (!b.role) return h + '<p class="muted small">Rôle inconnu pour cette partie.</p></div>';
     if (b.loading) return h + '<div class="loader small">Calcul…</div></div>';
-    if (!b.A || !b.A.games) return h + (adaptRow(L) || '<p class="muted small">Pas de build : OP.GG ne répond pas et aucune partie analysée pour ce champion dans ce rôle.</p>') + '</div>';
+    if (!b.A || !b.A.games) return h + (adaptRow(L) || '<p class="muted small">Pas de build : les statistiques en ligne ne répondent pas et aucune partie analysée pour ce champion dans ce rôle.</p>') + '</div>';
     const A = b.A;
     h += nextLine() + adaptRow(L);
     h += row('Départ', A.start && A.start[0] ? A.start[0].items : []);
@@ -1830,7 +1832,7 @@
   }
   /* =====================================================================
      NOOBSTATMOTOR (option des Réglages) : builds calculés par règles depuis data/nooblol_builds.md
-     au lieu des statistiques OP.GG.
+     au lieu des statistiques classées.
      ===================================================================== */
   const nsmOn = () => !!(S.opt.nsm && typeof NSM !== 'undefined' && NSM.version);
   /* Nom anglais (ou français) d'un objet du fichier → identifiant Riot */
@@ -1914,7 +1916,7 @@
   function nsmSettings() {
     const ok = typeof NSM !== 'undefined' && NSM.version;
     return `<div class="card"><h2>🧠 Moteur de builds</h2>
-      <p class="muted small">Par défaut, les builds conseillés (runes, sorts, objets et ordre des compétences, à la sélection, au chargement et en jeu) viennent d'<b>OP.GG</b>, par rôle et par match-up quand l'adversaire de voie est connu, via leur service public officiel ; les objets d'adaptation en partie sont choisis parmi ceux que les joueurs OP.GG construisent sur ton champion. Si OP.GG ne répond pas, l'appli se rabat sur les statistiques fournies avec elle. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes viennent d'OP.GG.</p>
+      <p class="muted small">Par défaut, les builds conseillés (runes, sorts, objets et ordre des compétences, à la sélection, au chargement et en jeu) viennent des <b>statistiques des parties classées</b>, par rôle et par match-up quand l'adversaire de voie est connu ; les objets d'adaptation en partie sont choisis parmi ceux que les joueurs construisent le plus sur ton champion. Si ces statistiques en ligne ne répondent pas, l'appli se rabat sur les statistiques fournies avec elle. Avec <b>NoobStatMotor</b>, ils viennent des fiches par champion (173 champions, 10 builds chacun, rattachés aux voies) : à la sélection, tu choisis la catégorie et le build de ta voie (la variante adaptée à l'équipe adverse est mise en avant) ; en jeu, les corrections de la fiche s'appliquent quand un adversaire est très feed, contre les soins, les tanks, les contrôles… (2 au maximum). Les runes viennent des statistiques des parties classées.</p>
       <div class="row"><button class="chip ${S.opt.nsm ? 'on' : ''}" data-act="nsmToggle" ${ok ? '' : 'disabled'}>${S.opt.nsm ? '✅ NoobStatMotor activé' : 'NoobStatMotor désactivé'}</button>${ok ? `<span class="small muted">Base du ${esc(NSM.version)} · 1 730 builds et leurs pages de runes</span>` : '<span class="small neg">Base introuvable</span>'}${NB && NB.openNsm ? '<button class="btn ghost small" data-act="openNsm">📄 Ouvrir la base de builds</button>' : ''}</div></div>`;
   }
   function loadBuild(ld) {
@@ -2310,7 +2312,7 @@
     const ogPool = ogA && ogA.src === 'opgg' ? (ogA.pool || []).map((o) => o.item).filter((id) => Builds.isLegendary(D.items[String(id)])) : [];
     const fromPool = (test) => ogPool.filter((id) => { const it = D.items[String(id)]; return it && test(it); });
     const recos = [];
-    const add = (id, score, text, ids) => { const items = [...new Set(ids.map(okItem).filter(Boolean))].filter((x) => !owned.has(x)).slice(0, 2); if (items.length) recos.push({ id, score, text: text + (ogPool.includes(items[0]) ? ' (objet courant sur OP.GG pour ce champion)' : ''), items }); };
+    const add = (id, score, text, ids) => { const items = [...new Set(ids.map(okItem).filter(Boolean))].filter((x) => !owned.has(x)).slice(0, 2); if (items.length) recos.push({ id, score, text: text + (ogPool.includes(items[0]) ? ' (objet courant sur ce champion)' : ''), items }); };
     const pct2 = (v) => Math.round(v * 100) + ' %';
     /* 1. Se défendre contre ce qui fait mal en face (pondéré par la menace) */
     if (wAD >= 0.6 && !ownsF((it) => st(it, 'FlatArmorMod') >= 30)) {
@@ -2348,7 +2350,7 @@
     /* Sinon : le prochain objet du build OP.GG (match-up et composition adverse) */
     if (ogA && ogA.src === 'opgg') {
       const n2 = Builds.nextItem(ogA, [...owned], D);
-      if (n2 && n2.item && !recos.some((r) => r.items.includes(+n2.item))) recos.push({ id: 'og-next', score: 0.3, text: `Prochain objet du build OP.GG${ogA.vs && opP2 && D.champs[opP2.champ] ? ` contre ${D.champs[opP2.champ].name}` : ''}`, items: [+n2.item] });
+      if (n2 && n2.item && !recos.some((r) => r.items.includes(+n2.item))) recos.push({ id: 'og-next', score: 0.3, text: `Prochain objet du build conseillé${ogA.vs && opP2 && D.champs[opP2.champ] ? ` contre ${D.champs[opP2.champ].name}` : ''}`, items: [+n2.item] });
     }
     return { recos: recos.slice(0, 3), fed, wAD, threats: byThreat.slice(0, 3), K };
   }
@@ -2751,7 +2753,7 @@
   function infoCard() {
     return `<div class="card"><h2>ℹ️ Noob LOL</h2><p>Version <b>${esc((R.info && R.info.version) || APP_VERSION)}</b>${D.version ? ` · données du patch <b>${esc(D.version)}</b>` : ''}</p>
       ${updBlock()}
-      <p class="muted small">Données des champions, objets et runes : Data Dragon (Riot Games). Compte, historique et sélection : client League of Legends (API locale officielle). Builds : OP.GG. En jeu : API officielle « Live Client Data ».</p>
+      <p class="muted small">Données des champions, objets et runes : Data Dragon (Riot Games). Compte, historique et sélection : client League of Legends (API locale officielle). En jeu : API officielle « Live Client Data ».</p>
       <details class="flat"><summary class="small">📝 Notes de version</summary>${APP_RELEASES.map((r) => `<h3>${esc(r.v)} <span class="muted small">${esc(r.date)}</span></h3><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`).join('')}</details>
       <div class="row" style="margin-top:8px"><button class="btn ghost small" data-act="reloadData">🔄 Recharger les données Riot</button>${NB && NB.sim ? '<button class="btn ghost small" data-act="simOpen" title="Ouvre une fenêtre qui imite le client LoL et le jeu (sélection, chargement, partie) pour tester Noob LOL sans jouer">🧪 Simulateur de partie</button>' : ''}${NB && NB.openData ? '<button class="btn ghost small" data-act="openData" title="Contient diagnostic-evenements.json : les événements bruts de ta dernière partie">📂 Dossier de l\'appli (diagnostic)</button>' : ''}<button class="btn danger small" data-act="wipe">Effacer favoris et notes (garde mes builds)</button></div>
       <p class="muted small" style="margin-top:8px">Noob LOL n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ou de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. Riot Games et toutes les propriétés associées sont des marques commerciales ou des marques déposées de Riot Games, Inc.</p>
@@ -2932,7 +2934,7 @@
       case 'nsmPickB': { S.nsmPick = S.nsmPick || {}; S.nsmPick[`${el.dataset.champ}:${el.dataset.role}`] = { cat: el.dataset.cat, n: +v }; save(); R.ovKey = ''; toast('🧠 Build suivi en jeu'); render(true); break; }
       case 'openNsm': NB.openNsm().then((r) => { if (r) toast('Fichier introuvable'); }).catch(() => {}); break;
       case 'copyId': try { navigator.clipboard.writeText(v).then(() => toast('📋 ' + v + ' copié')); } catch (e) { /* presse-papiers indisponible */ } break;
-      case 'nsmToggle': S.opt.nsm = !S.opt.nsm; save(); R.loadMemo = null; R.ovKey = ''; toast(S.opt.nsm ? '🧠 NoobStatMotor activé : les builds sont calculés par règles' : 'Builds d\'après les statistiques OP.GG'); render(true); break;
+      case 'nsmToggle': S.opt.nsm = !S.opt.nsm; save(); R.loadMemo = null; R.ovKey = ''; toast(S.opt.nsm ? '🧠 NoobStatMotor activé : les builds sont calculés par règles' : 'Builds d\'après les statistiques classées'); render(true); break;
       case 'pvReset': NB.progov.reset().then(() => toast('Encart « Ma progression » replacé')).catch(() => {}); break;
       case 'ovReset': NB.overlay.reset().then(() => toast('Encart replacé en bas de l\'écran du jeu')).catch(() => {}); break;
       case 'applyMyRunes': {
